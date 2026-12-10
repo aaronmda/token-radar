@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Radar — every pre-token protocol, ranked by expected value</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand"><span class="dot"></span>TOKEN RADAR</div>
+    <div class="sub">Which protocol launches a token next — and what it would be worth</div>
+    <nav class="nav">
+      <a href="#board" data-view="board" class="on">Board</a>
+      <a href="#live" data-view="live">Live tokens</a>
+      <a href="#ledger" data-view="ledger">Ledger</a>
+      <a href="#method" data-view="method">Method</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="evidence" class="evidence" aria-label="Evidence"></section>
+
+  <section id="view-board" class="view">
+    <div class="controls">
+      <input id="q" type="search" placeholder="Search name or slug…" autocomplete="off">
+      <select id="cat" aria-label="Category"><option value="">All categories</option></select>
+      <select id="chain" aria-label="Chain"><option value="">All chains</option></select>
+      <select id="verdict" aria-label="Farm verdict">
+        <option value="">Any verdict</option><option>FARM</option><option>WATCH</option><option>SKIP</option>
+      </select>
+      <label class="check"><input id="wl" type="checkbox"> Watchlist only</label>
+      <span id="count" class="count"></span>
+    </div>
+    <div class="tablewrap">
+      <table id="board-table">
+        <thead><tr>
+          <th data-sort="rank">#</th><th data-sort="name">Protocol</th><th data-sort="category">Category</th>
+          <th data-sort="chains">Chains</th><th data-sort="tvl_usd">TVL</th><th data-sort="change_7d">7d</th>
+          <th data-sort="age_days">Age</th><th data-sort="curve_value_usd">Curve value</th>
+          <th data-sort="launch_odds">Launch odds</th><th data-sort="implied_value_usd">Implied value</th>
+          <th data-sort="rank_hi">Rank range</th><th data-sort="verdict">Farm</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="note">Implied value is the expected value: curve value &times; launch odds. Click a row for the model breakdown and farm plan. Rank range is the 10th–90th percentile rank over 16 bootstrap refits of the curve.</p>
+  </section>
+
+  <section id="view-detail" class="view" hidden>
+    <p><a href="#board" class="back">&larr; Back to the board</a></p>
+    <div id="detail" class="detail"></div>
+  </section>
+
+  <section id="view-live" class="view" hidden>
+    <h2>Live tokens — the market's own values</h2>
+    <p class="lede">Protocols that already have a token are never mixed into the ranked board. Their market caps are shown as the market prices them, for comparison with the model's curve values. Top 24 by market cap.</p>
+    <div class="tablewrap"><table id="livetab">
+      <thead><tr><th>#</th><th>Protocol</th><th>Category</th><th>TVL</th><th>Market cap</th><th>mcap / TVL</th><th>7d</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </section>
+
+  <section id="view-ledger" class="view" hidden>
+    <h2>Ledger — all 758 protocols accounted for</h2>
+    <p class="lede">The snapshot holds 758 protocols at or above $5M TVL. Every one is in exactly one bucket below. Nothing is silently dropped.</p>
+    <div id="ledger"></div>
+  </section>
+
+  <section id="view-method" class="view" hidden>
+    <h2>Method — how the radar works, and what it cannot do</h2>
+    <div class="method">
+      <h3>Value: a size curve fitted to launched peers</h3>
+      <p>For the 118 protocols that already have a token and a market cap, log<sub>10</sub>(market cap) is regressed on log<sub>10</sub>(TVL) with a Huber robust fit, so a few giant outliers cannot drag the curve. A pre-token protocol's <b>curve value</b> is that curve read at its TVL, nudged by its 7-day TVL growth (clamped to &minus;40%…+60%, weight 0.2). The curve is fitted at run time from this snapshot; no coefficient is hardcoded.</p>
+      <h3>Launch odds: a regularised logit on all 662 non-CEX, non-versioned protocols</h3>
+      <p>Target: does the protocol record a token? Features: log TVL, age in years (capped at 4; unknown treated as 1), 7-day growth, chain count, and a dummy for each of the twelve largest categories. Standardised, L2 penalty, full-batch gradient descent. The odds are a similarity score — the share of similar protocols that already have a token — not a forecast of a launch date; the snapshot carries no launch dates, so no hazard can be estimated.</p>
+      <h3>Implied value = curve value &times; launch odds</h3>
+      <p>The board is ranked by that expected value. A giant protocol that almost never launches a token should not outrank a smaller one that usually does. Every row shows the decomposition so the ranking can be checked, not just trusted.</p>
+      <h3>Farm plans: costed, not slogans</h3>
+      <p>Six steps per protocol, derived from its category, chains, TVL and age. Gas per transaction is a stated assumption per chain (Ethereum $6.00, Arbitrum $0.30, Base $0.10, Solana $0.05, BSC $0.15, Polygon $0.05, Avalanche $0.30, Optimism $0.20, others $0.50). Capital is $50–$250 by TVL tier. Hold is 30–60 days by age. The <b>breakeven farmer count</b> is implied value &times; 5% &divide; gas: how many farmers could split a 5%-of-value airdrop before the gas stops paying. Verdict: FARM at 20,000+, WATCH at 2,000+, else SKIP. The 5% share is an assumption, not a fact.</p>
+      <h3>What the numbers say about the model itself</h3>
+      <p id="method-numbers">Validation figures are computed at run time and shown in the evidence strip above.</p>
+      <h3>Honest limits</h3>
+      <p>Token values are wildly dispersed: the curve's R&sup2; is about 0.14 and its residual spread is about 0.87 dex, so an individual launch can land far from the curve — that is why every row carries a bootstrap rank range instead of a single confident rank. The walk-forward test (fit on pre-2025 listings, test on 2025 listings) shows 2025 launches came in richer than the old curve, so the board's values are conservative for young protocols. The odds model separates token-having from pre-token protocols with held-out AUC around 0.74, not certainty. Nothing here is investment advice.</p>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span id="foot-src"></span>
+    <span>Model radar-2 · deterministic: same snapshot in, same board out · no network, no names special-cased.</span>
+  </footer>
+</main>
+<script src="../data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

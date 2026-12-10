@@ -20,7 +20,7 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const port = server.address().port;
 
 const browser = await chromium.launch({
-  executablePath: '/tmp/chrome-headless/chrome-headless-shell-linux64/chrome-headless-shell',
+  executablePath: '/home/hatch/workspace/makefun/chrome-headless/chrome-headless-shell-linux64/chrome-headless-shell',
   args: ['--no-sandbox', '--disable-gpu'],
 });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });

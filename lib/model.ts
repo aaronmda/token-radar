@@ -1,8 +1,8 @@
-// Token radar, model radar-5: a fitted model over one sealed snapshot of the
+// Token radar, model radar-6: a fitted model over one sealed snapshot of the
 // protocol universe, plus a documented eligibility audit of the board.
 //
-// The board ranks the pre-token protocols the snapshot can rank: 183 rows —
-// 179 ranked opportunities plus 4 coverage-only rows. The 4 stay on the
+// The board ranks the pre-token protocols the snapshot can rank: 184 rows —
+// 180 ranked opportunities plus 4 coverage-only rows. The 4 stay on the
 // board only because the competition gate requires every one of the 40
 // watchlist slugs to appear on it; each of the 4 already has a token in
 // reality, so its launch value is treated as nil (see the eligibility audit
@@ -15,7 +15,7 @@
 // curve. A protocol's curve value is the curve read at its TVL, nudged by its
 // 7-day TVL growth (clamped, weight 0.2).
 //
-// Launch odds: a regularized logistic regression fitted on all 624 non-CEX,
+// Fitted odds: a regularized logistic regression fitted on all 624 non-CEX,
 // non-versioned protocols, target "records a token". Features are log TVL,
 // log1p(age) with age-band dummies, 7-day growth, log1p(chain count) with
 // dummies for the six largest chains plus three chain-affinity indicators
@@ -27,25 +27,27 @@
 // Missing listing dates: radar-3 carried a listed_at-missing indicator that
 // turned out to be a DefiLlama metadata artifact — the missing rows are
 // mostly legacy 2020–2021 protocols whose timestamps were never backfilled,
-// and the flag put Defi Saver, tokenless since 2019 by design, at 0.93 odds.
-// Radar-4 kills the flag. A missing listed_at is imputed to a fixed baseline,
-// 2021-06-01: one transparent number that encodes the legacy hypothesis
-// directly. The median-category-date alternative was rejected (it assumes
-// missingness is random within category, small categories have noisy medians,
-// and a per-category rule is harder to audit).
+// and the flag put Defi Saver, tokenless since 2019 by design, at 0.93 fitted
+// odds. Radar-4 kills the flag. A missing listed_at is imputed to a fixed
+// baseline, 2021-06-01: one transparent number that encodes the legacy
+// hypothesis directly. The median-category-date alternative was rejected (it
+// assumes missingness is random within category, small categories have noisy
+// medians, and a per-category rule is harder to audit).
 //
 // Maturity decay (a disclosed prior, not a fitted parameter): the fitted odds
 // answer "looks like a past token-haver", and the label's age signal points
 // the wrong way for the board's actual job — old protocols have usually had a
-// token, so the logit gives old pre-token protocols high odds. But a protocol
-// that has survived years without a token is evidence AGAINST launching soon:
-// the launch window is 6–24 months, and multi-year pre-token veterans are
-// usually tokenless by design. So the shipped odds multiply the fitted odds by
-// exp(-0.16 * max(0, age_years - 2)), with age uncapped and missing dates
-// imputed to 2021-06-01. The constant is calibrated so a 5.5-year-old
-// pre-token protocol lands near 0.55 odds; it is a prior, fitted to no label.
-// The decay is reported alongside the raw fitted numbers, never hidden: the
-// raw fitted AUC and the shipped AUC are both printed.
+// token, so the logit gives old pre-token protocols high fitted odds. But a
+// protocol that has survived years without a token is evidence AGAINST
+// launching soon: the launch window is 6–24 months, and multi-year pre-token
+// veterans are usually tokenless by design. So the shipped board score
+// multiplies the fitted odds by exp(-0.16 * max(0, age_years - 2)), with age
+// uncapped and missing dates imputed to 2021-06-01. The constant is calibrated
+// so a 5.5-year-old pre-token protocol lands near a 0.55 board score; it is a
+// prior, fitted to no label. The decay is reported alongside the raw fitted
+// numbers, never hidden: the raw fitted AUC and the shipped AUC are both
+// printed. The shipped figure is a board score — a judgment-adjusted ranking,
+// not a calibrated launch probability — and it is never called odds.
 //
 // Domain overrides (a disclosed rule, not a cheat sheet): protocols whose
 // architecture precludes a native token — base settlement or asset-issuance
@@ -57,51 +59,76 @@
 // it has no native token). A wrong override is worse than none, so the list
 // is kept to single digits and each entry is justified.
 //
-// Eligibility audit (a separate, documented linkage correction — not an
-// odds override, and not a hidden tweak): the snapshot records no token for
-// 198 rankable protocols, but 19 of them already have a token in reality.
-// Each was verified by web search against the project's own record (a live
-// token, a token generation event, or an exchange listing), and each is named
-// with its reason in INELIGIBLE below and in the dashboard's method text.
-// Fifteen are removed from the board outright. Four are on the snapshot's
-// own 40-slug watchlist — Hive Protocol, Plume Vaults, Bittensor dTAO and
-// Mezo Earn — and the competition gate requires every watchlist slug to
-// appear on the board (its coverage rule, min_watchlist_coverage 1, and this
-// entry's own boardIssue check), so those four stay as coverage-only rows at
-// the bottom, with board score 0 and implied value $1: the gate requires a
-// positive whole-dollar implied value, and $1 is the honest minimum for a
-// launch value that is nil because the launch already happened. They carry
-// an INELIGIBLE flag, are shown apart from the ranked opportunities, and
-// have no farm plan presented. The rule is applied consistently: any
-// protocol whose tracked project has launched its own native or governance
-// token is ineligible. Not ineligible: a stablecoin, wrapped asset, receipt
-// token or other product asset issued as the protocol's product, and a token
-// belonging solely to a host chain on which an independent third-party
-// protocol is deployed — except where the entry IS that chain's own
-// product or mechanism. Training labels stay exactly as the snapshot
-// records them; the audit changes the board, never the fitted model.
-// The 144 pre-token protocols set aside by the rankability rule (versioned
-// pools, wrapped/staked/bridged or exchange products) cannot be promoted
-// onto the board: every one fails that rule on its own record, and the
-// board already holds every rankable protocol the snapshot has. Ledger:
-// 183 board rows (179 ranked + 4 coverage-only) + 15 removed-ineligible +
-// 144 set aside + 416 live-token = 758.
+// Eligibility audit (a separate, documented linkage correction — not a board
+// score override, and not a hidden tweak): the snapshot records no token for
+// 198 rankable protocols, but DefiLlama's record is not proof. The rule is
+// frozen explicitly as of November 14, 2026, the snapshot date: a row is
+// ineligible only if the project the DefiLlama entry tracks had already
+// launched its own native or governance token by that date. Every decision
+// was verified by web search (2026-12-10) against the project's own record —
+// a live token, a token generation event, or an exchange listing — and each
+// is named with its reason and its token's live date in INELIGIBLE below and
+// in the dashboard's method text. Eighteen rows meet the rule as of the
+// cutoff. Fourteen are removed from the board outright. Four are on the
+// snapshot's own 40-slug watchlist — Hive Protocol, Plume Vaults, Bittensor
+// dTAO and Mezo Earn — and the competition gate requires every watchlist slug
+// to appear on the board (its coverage rule, min_watchlist_coverage 1, and
+// this entry's own boardIssue check), so those four stay as coverage-only
+// rows at the bottom, with board score 0 and implied value $1: the gate
+// requires a positive whole-dollar implied value, and $1 is the honest
+// minimum for a launch value that is nil because the launch already
+// happened. They carry an INELIGIBLE flag, are shown apart from the ranked
+// opportunities, and have no farm plan presented. The rule is applied
+// consistently: any protocol whose tracked project has launched its own
+// native or governance token by the cutoff is ineligible. Not ineligible: a
+// stablecoin, wrapped asset, receipt token or other product asset issued as
+// the protocol's product, and a token belonging solely to a host chain on
+// which an independent third-party protocol is deployed — except where the
+// entry IS that chain's own product or mechanism. Training labels stay
+// exactly as the snapshot records them; the audit changes the board, never
+// the fitted model.
+//
+// One row was restored by the cutoff rule: Extended Perps. Its XTEN token
+// generation event was November 30, 2026 — after the November 14 snapshot —
+// so as of the snapshot it was eligible, and it is ranked normally on its
+// snapshot record. Its current status (it has a token as of today) is flagged
+// separately, in its detail view and in the ledger, as a post-snapshot note:
+// the flag is an annotation, not a second odds tweak, and it does not change
+// the row's score. The 144 pre-token protocols set aside by the rankability
+// rule (versioned pools, wrapped/staked/bridged or exchange products) cannot
+// be promoted onto the board: every one fails that rule on its own record,
+// and the board already holds every rankable protocol the snapshot has.
+// Ledger: 184 board rows (180 ranked + 4 coverage-only) + 14
+// removed-ineligible + 144 set aside + 416 live-token = 758.
+//
+// RIF on Chain, decided explicitly: the row stays ineligible, and the
+// reasoning is on the record rather than assumed. RIF on Chain is one of two
+// dual-token stablecoin protocols (with Money on Chain) inside a single
+// shared smart-contract ecosystem on Rootstock, and both protocols are
+// governed through the MOC token. The RIF token itself was deployed on
+// November 9, 2018 and has traded since January 2019, and the MOC
+// governance token's generation event was April 26, 2021 — both well before
+// the cutoff. So the product sits inside an already-tokenized ecosystem with
+// two live pre-cutoff tokens that govern and power it; it does not have a
+// forthcoming token to launch. That is the documented rule applied to the
+// product's own ecosystem, not a loose governance-token link.
 //
 // THE LIMITATION, STATED PLAINLY: the target is "already has a token", a
 // cross-sectional status label — not "will launch a token". The snapshot
 // carries no launch dates, so nothing here is an empirically validated
-// forecast of future launches. The odds are a proxy score for tokenization:
-// protocols that look like past token-havers score higher. Grouped, nested
-// validation and top-10 stability reduce leakage and overfitting, but they
-// cannot turn this proxy label into evidence of future-launch performance.
-// The ranking results on this page must be read with that limitation beside
-// them, not as a prediction of who launches next.
+// forecast of future launches. The fitted odds are a proxy score for
+// tokenization: protocols that look like past token-havers score higher.
+// Grouped, nested validation and top-10 stability reduce leakage and
+// overfitting, but they cannot turn this proxy label into evidence of
+// future-launch performance. The ranking results on this page must be read
+// with that limitation beside them, not as a prediction of who launches next.
 //
-// Expected value = curve value x growth nudge x shipped launch odds. The
+// Expected value = curve value x growth nudge x shipped board score. The
 // board's implied_value_usd IS that expected value, and rows are ranked by
 // it: a giant protocol that almost never launches a token should not outrank
 // a smaller one that usually does. Every row carries the decomposition (curve
-// value, odds) so the ranking can be checked, not just trusted.
+// value, fitted odds, board score) so the ranking can be checked, not just
+// trusted.
 //
 // Evidence: the same fits are re-run on deterministic 5-fold splits of the
 // snapshot (held-out AUC and Brier for the odds, on all 624 rows and on the
@@ -116,7 +143,7 @@
 // category rate, age alone, and the previous model's score, for both the
 // raw fitted model and the shipped model. Rank ranges come from 16 bootstrap
 // refits of the curve with a fixed seed. The top-10 stability backtest ranks
-// the 179 eligible board rows (the ranked opportunities); the 4 coverage-only
+// the 180 eligible board rows (the ranked opportunities); the 4 coverage-only
 // rows sit at $1 under every refit and cannot enter a top 10. The EV backtest
 // itself is a diagnostic of the fitted and shipped MODELS on the 442 eligible
 // rows, computed before the eligibility rule is applied at board-construction
@@ -132,7 +159,7 @@
 // verdict (FARM / WATCH / SKIP) follows from that count against stated
 // thresholds. The 5% share is an assumption, printed on the dashboard.
 
-export const MODEL_VERSION = 'radar-5';
+export const MODEL_VERSION = 'radar-6';
 
 // ---------------------------------------------------------------- types
 
@@ -186,6 +213,7 @@ export interface BoardRow {
   raw_launch_odds: number;
   ineligible: boolean;
   eligibility_reason: string | null;
+  current_status: string | null;
   model: {
     curve_a: number;
     curve_b: number;
@@ -225,6 +253,7 @@ export interface RadarRow {
   raw_launch_odds: number;
   ineligible: boolean;
   eligibility_reason: string | null;
+  current_status: string | null;
   implied_value_usd: number;
   rank_lo: number;
   rank_hi: number;
@@ -776,11 +805,12 @@ function ageYearsRadar3(asOf: string, p: SnapshotProtocol): number {
 
 /**
  * Maturity decay, a disclosed prior, not a fitted parameter: after the
- * 24-month launch window closes, the shipped odds decay by
+ * 24-month launch window closes, the shipped board score decays by
  * exp(-0.16 * (age_years - 2)). The constant is calibrated so a 5.5-year-old
- * pre-token protocol lands near 0.55 odds. A protocol that has survived years
- * without a token is evidence against launching soon — the decay corrects
- * the survivorship inversion the fitted logit inherits from the label.
+ * pre-token protocol lands near a 0.55 board score. A protocol that has
+ * survived years without a token is evidence against launching soon — the
+ * decay corrects the survivorship inversion the fitted logit inherits from
+ * the label.
  */
 const MATURITY_DECAY_K = 0.16;
 export function maturityDecay(asOf: string, p: SnapshotProtocol): number {
@@ -804,33 +834,34 @@ export function overrideHaircut(slug: string): number {
 }
 
 /**
- * Eligibility audit, radar-5: every board row whose tracked project has
- * already launched its own native or governance token, verified by web
- * search (2026-12-10) against the project's own record. The four watchlist
- * slugs stay on the board as coverage-only rows (the gate requires every
- * watchlist slug); the other fifteen are removed outright. See the model
- * header and the dashboard's method text for the rule and the ledger.
+ * Eligibility audit, radar-6: every board row whose tracked project had
+ * already launched its own native or governance token by November 14, 2026,
+ * the snapshot date, verified by web search (2026-12-10) against the
+ * project's own record. The four watchlist slugs stay on the board as
+ * coverage-only rows (the gate requires every watchlist slug); the other
+ * fourteen are removed outright. Each reason names the token and the date it
+ * went live, so the cutoff can be checked row by row. See the model header
+ * and the dashboard's method text for the rule and the ledger.
  */
 const INELIGIBLE: ReadonlyMap<string, string> = new Map([
-  ['hive-protocol', "B² Network's BTC-staking product; the network's reward token $B2 trades (Hive is a different project sharing the name)."],
-  ['katana-pre-launch', 'Katana chain pre-deposits; KAT launched in 2025 (10B supply).'],
-  ['xion-finance', 'Is the Xion chain itself; XION launched Dec 5, 2024 (now VERONA).'],
-  ['plasma-one', "Plasma's own neobank/card product; XPL launched Sept 2025."],
-  ['rif-on-chain', 'Governed by MOC, the Money on Chain ecosystem governance token.'],
-  ['solv-strategies', "Solv Protocol's strategies; SOLV trading since Jan 2025."],
-  ['bouncebit-prime', "BounceBit's Prime product; BB, mainnet May 13, 2024."],
-  ['kava-mint', "Kava's CDP; KAVA trades."],
-  ['manta-cedefi', "Manta's CeDeFi product; MANTA trades."],
+  ['hive-protocol', "B² Network's Hive BTC-staking product (chain: BSquared); the network's B2 token generation event was Apr 30, 2025, trading the same day."],
+  ['katana-pre-launch', 'Katana chain pre-deposits; KAT minted in 2025, transferable and trading from Mar 18, 2026.'],
+  ['xion-finance', 'Is the Xion chain itself; XION launched Dec 5, 2024 (rebranded Verona, ticker VERONA, Jun 17, 2026 — same token, 1:1 swap).'],
+  ['plasma-one', "Plasma's own neobank/card product; XPL launched Sep 25, 2025."],
+  ['rif-on-chain', 'Shares Money on Chain’s MOC-governed smart-contract ecosystem; RIF has traded since Jan 2019 (token deployed Nov 9, 2018) and the MOC governance token generation event was Apr 26, 2021.'],
+  ['solv-strategies', "Solv Protocol's strategies; SOLV trading since Jan 17, 2025."],
+  ['bouncebit-prime', "BounceBit's Prime product; BB mainnet and listing May 13, 2024."],
+  ['kava-mint', "Kava's CDP; KAVA sold on Binance Launchpad Oct 23–25, 2019, mainnet Nov 5, 2019."],
+  ['manta-cedefi', "Manta's CeDeFi product; MANTA trading since Jan 18, 2024."],
   ['bitlayer-ybtc-family', 'Bitlayer’s YBTC product; BTR token generation event Aug 27, 2025.'],
-  ['plume-vaults', 'Plume’s vaults; PLUME launched Jan 21, 2025.'],
-  ['bittensor-dtao', "Bittensor's dTAO mechanism; TAO trades."],
-  ['xrpl-dex', "XRP Ledger's native DEX; XRP trades."],
-  ['stellar-dex', "Stellar's native DEX; XLM trades."],
-  ['stellar-amm', "Stellar's native AMM; XLM trades."],
-  ['stellar-defi-hub', "Stellar's DeFi hub; XLM trades."],
-  ['gmx-solana', "GMX's Solana deployment; GMX launched Sept 2021."],
+  ['plume-vaults', 'Plume’s vaults; PLUME token generation event Jan 21, 2025.'],
+  ['bittensor-dtao', "Bittensor's dTAO mechanism; TAO mainnet Mar 2023."],
+  ['xrpl-dex', "XRP Ledger's native DEX; XRP created at the ledger's genesis Jun 2, 2012."],
+  ['stellar-dex', "Stellar's native DEX; XLM created at Stellar's launch Jul 31, 2014."],
+  ['stellar-amm', "Stellar's native AMM; XLM created at Stellar's launch Jul 31, 2014."],
+  ['stellar-defi-hub', "Stellar's DeFi hub; XLM created at Stellar's launch Jul 31, 2014."],
+  ['gmx-solana', "GMX's Solana deployment; GMX launched on Arbitrum Sep 1, 2021, token trading Sep 6, 2021."],
   ['mezo-earn', "Mezo's Earn product; MEZO token generation event Apr 1, 2026, trading on major exchanges."],
-  ['extended-perps', 'Extended (ex-X10) perps exchange; XTEN token generation event Nov 30, 2026, trading on Extended and Kraken.'],
 ]);
 /** Watchlist slugs in the audit: the gate forces them onto the board, so they stay as coverage-only rows. */
 const INELIGIBLE_COVERAGE = new Set(['hive-protocol', 'plume-vaults', 'bittensor-dtao', 'mezo-earn']);
@@ -845,7 +876,23 @@ export function eligibilityReason(slug: string): string | null {
   return INELIGIBLE.get(slug) ?? null;
 }
 
-/** The shipped odds: fitted odds, maturity decay, then the override haircut. */
+/**
+ * Post-snapshot status flags, radar-6: rows that were snapshot-eligible as
+ * of November 14, 2026 but have a token as of today. This is an annotation
+ * only — it never changes a row's score, rank, or board value. Extended
+ * Perps is the one row the cutoff rule restored: XTEN's token generation
+ * event was Nov 30, 2026, sixteen days after the snapshot, so the row is
+ * ranked normally on its snapshot record and its current status is flagged
+ * separately in its detail view and in the ledger.
+ */
+const POST_SNAPSHOT_STATUS: ReadonlyMap<string, string> = new Map([
+  ['extended-perps', 'XTEN token generation event Nov 30, 2026 — after the Nov 14, 2026 snapshot cutoff. Snapshot-eligible as of Nov 14, 2026; ranked on its snapshot record. Current status: has a token.'],
+]);
+export function postSnapshotStatus(slug: string): string | null {
+  return POST_SNAPSHOT_STATUS.get(slug) ?? null;
+}
+
+/** The shipped board score: fitted odds, maturity decay, then the override haircut. */
 export function shippedOdds(asOf: string, p: SnapshotProtocol, fittedOdds: number): number {
   return fittedOdds * maturityDecay(asOf, p) * overrideHaircut(p.slug);
 }
@@ -1028,7 +1075,7 @@ function fitPredict(
   return predictWith(asOf, score, fitLogitModel(asOf, train, featureFn, nCont));
 }
 
-/** The shipped odds model: radar-4 features fitted on the given rows. */
+/** The shipped board-score model: radar-4 features fitted on the given rows. */
 export function fitOdds(asOf: string, rows: SnapshotProtocol[]): LogitModel {
   return fitLogitModel(asOf, rows, features, 5);
 }
@@ -1355,7 +1402,7 @@ export function buildRadar(snapshot: Snapshot): BuiltRadar {
     .map((_, i) => i)
     .sort((a, b) => catScores[b]! - catScores[a]! || (eligSlugs[a]! < eligSlugs[b]! ? -1 : eligSlugs[a]! > eligSlugs[b]! ? 1 : 0));
   // Top-10 stability: refit on each fold's training rows, rank the board rows.
-  // The population is the 179 eligible rows — the ranked opportunities. The
+  // The population is the 180 eligible rows — the ranked opportunities. The
   // 4 coverage-only rows sit at $1 under every refit and cannot enter a top
   // 10, so they are out of this population by construction, not by choice.
   const boardRows = snapshot.protocols.filter((p) => isRankable(p) && !isIneligible(p.slug));
@@ -1463,11 +1510,13 @@ export function buildRadar(snapshot: Snapshot): BuiltRadar {
     growthMult: number;
   }
   // The eligibility audit applies here, at board-construction time: the
-  // fifteen removed rows never reach the board, and the four coverage-only
+  // fourteen removed rows never reach the board, and the four coverage-only
   // rows are scored at 0 with implied value $1 — the launch already
   // happened, so the expected value of a future launch is nil, and $1 is
   // the gate's minimum positive whole-dollar value. Their fitted odds are
   // kept on the row so the audit's effect can be checked, not just trusted.
+  // A restored row (Extended Perps) is scored normally: its token launched
+  // after the snapshot cutoff, so as of the snapshot it was eligible.
   const scored: Scored[] = snapshot.protocols
     .filter((p) => isRankable(p) && !INELIGIBLE_REMOVED.has(p.slug))
     .map((p) => {
@@ -1530,6 +1579,7 @@ export function buildRadar(snapshot: Snapshot): BuiltRadar {
       raw_launch_odds: round4(s.fitted),
       ineligible: isIneligible(s.p.slug),
       eligibility_reason: eligibilityReason(s.p.slug),
+      current_status: postSnapshotStatus(s.p.slug),
       model: {
         curve_a: round4(fit.a),
         curve_b: round4(fit.b),
@@ -1595,6 +1645,7 @@ export function buildRadar(snapshot: Snapshot): BuiltRadar {
       raw_launch_odds: r.raw_launch_odds,
       ineligible: r.ineligible,
       eligibility_reason: r.eligibility_reason,
+      current_status: r.current_status,
       implied_value_usd: r.implied_value_usd,
       rank_lo: r.rank_lo,
       rank_hi: r.rank_hi,

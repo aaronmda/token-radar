@@ -36,15 +36,23 @@ function evidence() {
     [v.curve_b.toFixed(2), 'size-curve slope: log₁₀(mcap) = ' + v.curve_a + ' + ' + v.curve_b + '·log₁₀(TVL), fitted on ' + v.curve_peers + ' launched peers'],
     [v.curve_heldout_median + '×', 'held-out median predicted / actual mcap; ' + Math.round(v.curve_heldout_within2x * 100) + '% within 2×, ' + Math.round(v.curve_heldout_within5x * 100) + '% within 5×'],
     ['AUC ' + v.odds_auc_heldout, 'launch-odds held-out AUC (Brier ' + v.odds_brier_heldout + '); in-sample AUC ' + v.odds_auc + ' on ' + v.odds_n + ' protocols'],
+    ['AUC ' + v.odds_auc_heldout_board, 'launch-odds held-out AUC on the 442 board-eligible rows (diagnostic only — an easier population than all ' + v.odds_n + ' rows; Brier ' + v.odds_brier_heldout_board + ')'],
+    ['AUC ' + v.odds_walkforward_auc, 'walk-forward odds: fit on ' + v.odds_walkforward_train + ' pre-2025 listings, test on ' + v.odds_walkforward_test + ' 2025 listings (Brier ' + v.odds_walkforward_brier + ')'],
+    [v.ev_top10_precision.toFixed(2), 'EV backtest top-10 precision on 442 eligible rows (NDCG@25 ' + v.ev_ndcg25 + ', lift ' + v.ev_lift_top10 + '×); top-10 stability ' + v.ev_top10_stability + ' across folds'],
+    ['proxy, not a forecast', 'the label is "already has a token", not "will launch": these odds score how much a protocol looks like past token-havers. Grouped and nested validation reduce leakage, but cannot turn this proxy label into evidence of future-launch performance.', 'warn'],
     [v.walkforward_median + '×', 'walk-forward: curve fitted pre-2025 predicts 2025 listings at this × actual (n=' + v.walkforward_test + ') — newer launches price richer'],
   ];
-  $('#evidence').innerHTML = cells.map(([b, s], i) =>
-    `<div class="ev${i === 0 ? ' hot' : ''}"><b>${b}</b><span>${s}</span></div>`).join('');
+  $('#evidence').innerHTML = cells.map(([b, s, cls], i) =>
+    `<div class="ev${i === 0 ? ' hot' : ''}${cls ? ' ' + cls : ''}"><b>${b}</b><span>${s}</span></div>`).join('');
   $('#method-numbers').textContent =
     `Size curve: log₁₀(mcap) = ${v.curve_a} + ${v.curve_b}·log₁₀(TVL) on ${v.curve_peers} launched peers, R² ${v.curve_r2}, residual spread ${v.curve_resid_sd} dex. ` +
     `Held out (5-fold, by slug hash): median predicted/actual ${v.curve_heldout_median}×, geometric mean ${v.curve_heldout_geo}×, ${Math.round(v.curve_heldout_within2x * 100)}% within 2×, ${Math.round(v.curve_heldout_within5x * 100)}% within 5×. ` +
     `Walk-forward (fit on ${v.walkforward_train} pre-2025 listings, test on ${v.walkforward_test} 2025 listings): median ${v.walkforward_median}×. ` +
-    `Launch odds: AUC ${v.odds_auc} in-sample, ${v.odds_auc_heldout} held out; Brier ${v.odds_brier} / ${v.odds_brier_heldout}. ` +
+    `Launch odds (radar-3 features: log TVL, log age with age-band dummies, 7-day growth, log chain count with six chain dummies, a listed_at-missing flag, twelve category dummies): AUC ${v.odds_auc} in-sample, ${v.odds_auc_heldout} held out; Brier ${v.odds_brier} / ${v.odds_brier_heldout}. ` +
+    `Fold AUCs ${v.odds_fold_aucs.join(', ')} (sample SD ${v.odds_auc_sd}); seed means range ${v.odds_auc_seed_lo}–${v.odds_auc_seed_hi}; grouped folds AUC ${v.odds_grouped_auc} (Brier ${v.odds_grouped_brier}); walk-forward odds AUC ${v.odds_walkforward_auc} (Brier ${v.odds_walkforward_brier}); untouched final holdout (n=${v.odds_holdout_n}) AUC ${v.odds_holdout_auc} (Brier ${v.odds_holdout_brier}). ` +
+    `Board-eligible diagnostic: AUC ${v.odds_auc_heldout_board}, Brier ${v.odds_brier_heldout_board} — a different, easier population, not evidence of matching other entries. ` +
+    `EV backtest on the 442 eligible rows: top-10 precision ${v.ev_top10_precision}, top-25 ${v.ev_top25_precision}, top-50 ${v.ev_top50_precision}, NDCG@25 ${v.ev_ndcg25}, lift ${v.ev_lift_top10}× over the base rate ${v.ev_base_rate}; baselines — category rate top-10 ${v.ev_cat_top10_precision} / NDCG@25 ${v.ev_cat_ndcg25}, age-only ${v.ev_age_top10_precision} / ${v.ev_age_ndcg25}, previous model ${v.ev_base_top10_precision} / ${v.ev_base_ndcg25}; top-10 stability ${v.ev_top10_stability}. ` +
+    `Limitation, carried beside the ranking: the odds are a proxy score for tokenization, not an empirically validated forecast of future launches — the snapshot has no launch dates. ` +
     `Rank ranges are the 10th–90th percentile over 16 bootstrap refits of the curve.`;
   $('#foot-src').textContent = `Snapshot: ${esc(R.source)} · as of ${R.as_of} · floor ${money(R.floor_usd)} · ${c.protocols} protocols.`;
 }

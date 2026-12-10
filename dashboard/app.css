@@ -22,6 +22,8 @@ a:hover{text-decoration:underline}
 .ev b{display:block;font-size:21px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .ev span{color:var(--muted);font-size:12px;line-height:1.35;display:block;margin-top:2px}
 .ev.hot b{color:var(--teal)}
+.ev.warn{border-color:var(--amber)}
+.ev.warn b{color:var(--amber)}
 .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
 .controls input[type=search],.controls select{background:var(--panel);color:var(--text);border:1px solid var(--line2);border-radius:7px;padding:8px 10px;font:inherit;font-size:14px}
 .controls input[type=search]{flex:1;min-width:200px}

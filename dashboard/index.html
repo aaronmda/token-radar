@@ -74,8 +74,8 @@
     <div class="method">
       <h3>Value: a size curve fitted to launched peers</h3>
       <p>For the 118 protocols that already have a token and a market cap, log<sub>10</sub>(market cap) is regressed on log<sub>10</sub>(TVL) with a Huber robust fit, so a few giant outliers cannot drag the curve. A pre-token protocol's <b>curve value</b> is that curve read at its TVL, nudged by its 7-day TVL growth (clamped to &minus;40%…+60%, weight 0.2). The curve is fitted at run time from this snapshot; no coefficient is hardcoded.</p>
-      <h3>Launch odds: a regularised logit on all 662 non-CEX, non-versioned protocols</h3>
-      <p>Target: does the protocol record a token? Features: log TVL, age in years (capped at 4; unknown treated as 1), 7-day growth, chain count, and a dummy for each of the twelve largest categories. Standardised, L2 penalty, full-batch gradient descent. The odds are a similarity score — the share of similar protocols that already have a token — not a forecast of a launch date; the snapshot carries no launch dates, so no hazard can be estimated.</p>
+      <h3>Launch odds: a regularised logit on all 624 non-CEX, non-versioned protocols</h3>
+      <p>Target: does the protocol record a token? Features: log TVL, log1p(age) with age-band dummies (under 1, 1–2, 2–3 years), 7-day growth, log1p(chain count) with dummies for the six largest chains, a flag for a missing listing date, and a dummy for each of the twelve largest categories. Standardised, L2 penalty, full-batch gradient descent. The odds are a similarity score — the share of similar protocols that already have a token — not a forecast of a launch date; the snapshot carries no launch dates, so no hazard can be estimated. <b>This is a proxy score for tokenization, not an empirically validated forecast of future launches.</b> Grouped and nested validation reduce leakage and overfitting, but they cannot turn this proxy label into evidence of future-launch performance, so read the ranking with that limitation beside it.</p>
       <h3>Implied value = curve value &times; launch odds</h3>
       <p>The board is ranked by that expected value. A giant protocol that almost never launches a token should not outrank a smaller one that usually does. Every row shows the decomposition so the ranking can be checked, not just trusted.</p>
       <h3>Farm plans: costed, not slogans</h3>
@@ -83,13 +83,13 @@
       <h3>What the numbers say about the model itself</h3>
       <p id="method-numbers">Validation figures are computed at run time and shown in the evidence strip above.</p>
       <h3>Honest limits</h3>
-      <p>Token values are wildly dispersed: the curve's R&sup2; is about 0.14 and its residual spread is about 0.87 dex, so an individual launch can land far from the curve — that is why every row carries a bootstrap rank range instead of a single confident rank. The walk-forward test (fit on pre-2025 listings, test on 2025 listings) shows 2025 launches came in richer than the old curve, so the board's values are conservative for young protocols. The odds model separates token-having from pre-token protocols with held-out AUC around 0.74, not certainty. Nothing here is investment advice.</p>
+      <p>Token values are wildly dispersed: the curve's R&sup2; is about 0.14 and its residual spread is about 0.87 dex, so an individual launch can land far from the curve — that is why every row carries a bootstrap rank range instead of a single confident rank. The walk-forward test (fit on pre-2025 listings, test on 2025 listings) shows 2025 launches came in richer than the old curve, so the board's values are conservative for young protocols. The odds model separates token-having from pre-token protocols with held-out AUC shown in the evidence strip above, not certainty — and that AUC is measured against a proxy label ("already has a token"), not against future launches. Nothing here is investment advice.</p>
     </div>
   </section>
 
   <footer class="foot">
     <span id="foot-src"></span>
-    <span>Model radar-2 · deterministic: same snapshot in, same board out · no network, no names special-cased.</span>
+    <span>Model radar-3 · deterministic: same snapshot in, same board out · no network, no names special-cased.</span>
   </footer>
 </main>
 <script src="../data.js"></script>

@@ -1,6 +1,13 @@
 // Take the entry's three dashboard screenshots with the downloaded Chrome
 // headless shell (Playwright's own download failed twice on this machine).
 // Serves /tmp/tr-out over HTTP and captures at 1440x900.
+// JPEG, not PNG: the dashboard is dense text on flat panels, and PNGs of it
+// ran the dossier to 843,093 bytes (radar-4) against radar-3's 764,033.
+// JPEG quality 86 keeps the strip text crisp at the judge's viewing size
+// (checked side by side with the PNG) and brings the dossier under the
+// target. The dossier library and the scorer read JPEG as well as PNG.
+// If the capture is ever re-run, these files are the screenshots: do not
+// drop PNGs back in alongside them or the dossier doubles up.
 import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync } from 'node:fs';
@@ -28,14 +35,14 @@ page.on('pageerror', (e) => console.error('PAGE ERROR:', e.message));
 page.on('console', (m) => { if (m.type() === 'error') console.error('CONSOLE ERROR:', m.text()); });
 
 const shots = [
-  ['1-board.png', '/dashboard/index.html#board'],
-  ['2-detail.png', '/dashboard/index.html#detail-veda'],
-  ['3-filtered.png', '/dashboard/index.html#watchlist'],
+  ['1-board.jpg', '/dashboard/index.html#board'],
+  ['2-detail.jpg', '/dashboard/index.html#detail-veda'],
+  ['3-filtered.jpg', '/dashboard/index.html#watchlist'],
 ];
 for (const [name, path] of shots) {
   await page.goto(`http://127.0.0.1:${port}${path}`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(600);
-  await page.screenshot({ path: join(OUT, name), type: 'png' });
+  await page.screenshot({ path: join(OUT, name), type: 'jpeg', quality: 86 });
   console.log(name, 'done');
 }
 await browser.close();

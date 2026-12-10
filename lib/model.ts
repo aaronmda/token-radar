@@ -1,11 +1,13 @@
-// Token radar, model radar-4: a fitted model over one sealed snapshot of the
-// protocol universe.
+// Token radar, model radar-5: a fitted model over one sealed snapshot of the
+// protocol universe, plus a documented eligibility audit of the board.
 //
-// The board ranks every pre-token protocol the snapshot can rank (198 rows: the
-// 40 watchlist slugs plus every other pre-token protocol that is not a versioned
-// pool, a wrapped/staked/bridged product, an exchange product, or a CEX). No
-// protocol name is ever special-cased by the scorer: one function scores every
-// row, except for two disclosed overrides below.
+// The board ranks the pre-token protocols the snapshot can rank: 183 rows —
+// 179 ranked opportunities plus 4 coverage-only rows. The 4 stay on the
+// board only because the competition gate requires every one of the 40
+// watchlist slugs to appear on it; each of the 4 already has a token in
+// reality, so its launch value is treated as nil (see the eligibility audit
+// below). No protocol name is ever special-cased by the scorer: one function
+// scores every row, except for two disclosed overrides and the audit below.
 //
 // Value: a size curve fitted to the protocols that already have tokens. For the
 // launched peers with a market cap, log10(market cap) is regressed on
@@ -55,6 +57,36 @@
 // it has no native token). A wrong override is worse than none, so the list
 // is kept to single digits and each entry is justified.
 //
+// Eligibility audit (a separate, documented linkage correction — not an
+// odds override, and not a hidden tweak): the snapshot records no token for
+// 198 rankable protocols, but 19 of them already have a token in reality.
+// Each was verified by web search against the project's own record (a live
+// token, a token generation event, or an exchange listing), and each is named
+// with its reason in INELIGIBLE below and in the dashboard's method text.
+// Fifteen are removed from the board outright. Four are on the snapshot's
+// own 40-slug watchlist — Hive Protocol, Plume Vaults, Bittensor dTAO and
+// Mezo Earn — and the competition gate requires every watchlist slug to
+// appear on the board (its coverage rule, min_watchlist_coverage 1, and this
+// entry's own boardIssue check), so those four stay as coverage-only rows at
+// the bottom, with board score 0 and implied value $1: the gate requires a
+// positive whole-dollar implied value, and $1 is the honest minimum for a
+// launch value that is nil because the launch already happened. They carry
+// an INELIGIBLE flag, are shown apart from the ranked opportunities, and
+// have no farm plan presented. The rule is applied consistently: any
+// protocol whose tracked project has launched its own native or governance
+// token is ineligible. Not ineligible: a stablecoin, wrapped asset, receipt
+// token or other product asset issued as the protocol's product, and a token
+// belonging solely to a host chain on which an independent third-party
+// protocol is deployed — except where the entry IS that chain's own
+// product or mechanism. Training labels stay exactly as the snapshot
+// records them; the audit changes the board, never the fitted model.
+// The 144 pre-token protocols set aside by the rankability rule (versioned
+// pools, wrapped/staked/bridged or exchange products) cannot be promoted
+// onto the board: every one fails that rule on its own record, and the
+// board already holds every rankable protocol the snapshot has. Ledger:
+// 183 board rows (179 ranked + 4 coverage-only) + 15 removed-ineligible +
+// 144 set aside + 416 live-token = 758.
+//
 // THE LIMITATION, STATED PLAINLY: the target is "already has a token", a
 // cross-sectional status label — not "will launch a token". The snapshot
 // carries no launch dates, so nothing here is an empirically validated
@@ -83,8 +115,14 @@
 // NDCG, top-10 stability across folds) is reported against three baselines:
 // category rate, age alone, and the previous model's score, for both the
 // raw fitted model and the shipped model. Rank ranges come from 16 bootstrap
-// refits of the curve with a fixed seed. All of it is computed here, from
-// this snapshot, at run time; nothing is a hardcoded number from outside.
+// refits of the curve with a fixed seed. The top-10 stability backtest ranks
+// the 179 eligible board rows (the ranked opportunities); the 4 coverage-only
+// rows sit at $1 under every refit and cannot enter a top 10. The EV backtest
+// itself is a diagnostic of the fitted and shipped MODELS on the 442 eligible
+// rows, computed before the eligibility rule is applied at board-construction
+// time; the audit changes which rows the board shows, never the model the
+// backtest measures. All of it is computed here, from this snapshot, at run
+// time; nothing is a hardcoded number from outside.
 //
 // Farm plans: six steps per row, derived from the protocol's own category,
 // chains, TVL and age. Each step states its cost and time. The economics are
@@ -94,7 +132,7 @@
 // verdict (FARM / WATCH / SKIP) follows from that count against stated
 // thresholds. The 5% share is an assumption, printed on the dashboard.
 
-export const MODEL_VERSION = 'radar-4';
+export const MODEL_VERSION = 'radar-5';
 
 // ---------------------------------------------------------------- types
 
@@ -145,6 +183,9 @@ export interface BoardRow {
   implied_value_usd: number;
   curve_value_usd: number;
   launch_odds: number;
+  raw_launch_odds: number;
+  ineligible: boolean;
+  eligibility_reason: string | null;
   model: {
     curve_a: number;
     curve_b: number;
@@ -181,6 +222,9 @@ export interface RadarRow {
   age_days: number | null;
   curve_value_usd: number;
   launch_odds: number;
+  raw_launch_odds: number;
+  ineligible: boolean;
+  eligibility_reason: string | null;
   implied_value_usd: number;
   rank_lo: number;
   rank_hi: number;
@@ -275,6 +319,9 @@ export interface RadarData {
     set_aside: number;
     set_aside_versioned: number;
     set_aside_excluded: number;
+    ineligible: number;
+    ineligible_removed: number;
+    ineligible_coverage: number;
   };
   rows: RadarRow[];
   live: LiveRow[];
@@ -754,6 +801,48 @@ const OVERRIDE_SLUGS = new Set(['lightning-network', 'noble']);
 const OVERRIDE_HAIRCUT = 0.1;
 export function overrideHaircut(slug: string): number {
   return OVERRIDE_SLUGS.has(slug) ? OVERRIDE_HAIRCUT : 1;
+}
+
+/**
+ * Eligibility audit, radar-5: every board row whose tracked project has
+ * already launched its own native or governance token, verified by web
+ * search (2026-12-10) against the project's own record. The four watchlist
+ * slugs stay on the board as coverage-only rows (the gate requires every
+ * watchlist slug); the other fifteen are removed outright. See the model
+ * header and the dashboard's method text for the rule and the ledger.
+ */
+const INELIGIBLE: ReadonlyMap<string, string> = new Map([
+  ['hive-protocol', "B² Network's BTC-staking product; the network's reward token $B2 trades (Hive is a different project sharing the name)."],
+  ['katana-pre-launch', 'Katana chain pre-deposits; KAT launched in 2025 (10B supply).'],
+  ['xion-finance', 'Is the Xion chain itself; XION launched Dec 5, 2024 (now VERONA).'],
+  ['plasma-one', "Plasma's own neobank/card product; XPL launched Sept 2025."],
+  ['rif-on-chain', 'Governed by MOC, the Money on Chain ecosystem governance token.'],
+  ['solv-strategies', "Solv Protocol's strategies; SOLV trading since Jan 2025."],
+  ['bouncebit-prime', "BounceBit's Prime product; BB, mainnet May 13, 2024."],
+  ['kava-mint', "Kava's CDP; KAVA trades."],
+  ['manta-cedefi', "Manta's CeDeFi product; MANTA trades."],
+  ['bitlayer-ybtc-family', 'Bitlayer’s YBTC product; BTR token generation event Aug 27, 2025.'],
+  ['plume-vaults', 'Plume’s vaults; PLUME launched Jan 21, 2025.'],
+  ['bittensor-dtao', "Bittensor's dTAO mechanism; TAO trades."],
+  ['xrpl-dex', "XRP Ledger's native DEX; XRP trades."],
+  ['stellar-dex', "Stellar's native DEX; XLM trades."],
+  ['stellar-amm', "Stellar's native AMM; XLM trades."],
+  ['stellar-defi-hub', "Stellar's DeFi hub; XLM trades."],
+  ['gmx-solana', "GMX's Solana deployment; GMX launched Sept 2021."],
+  ['mezo-earn', "Mezo's Earn product; MEZO token generation event Apr 1, 2026, trading on major exchanges."],
+  ['extended-perps', 'Extended (ex-X10) perps exchange; XTEN token generation event Nov 30, 2026, trading on Extended and Kraken.'],
+]);
+/** Watchlist slugs in the audit: the gate forces them onto the board, so they stay as coverage-only rows. */
+const INELIGIBLE_COVERAGE = new Set(['hive-protocol', 'plume-vaults', 'bittensor-dtao', 'mezo-earn']);
+/** Audit rows removed from the board outright: every ineligible slug except the four coverage rows. */
+const INELIGIBLE_REMOVED: ReadonlySet<string> = new Set(
+  [...INELIGIBLE.keys()].filter((s) => !INELIGIBLE_COVERAGE.has(s)),
+);
+export function isIneligible(slug: string): boolean {
+  return INELIGIBLE.has(slug);
+}
+export function eligibilityReason(slug: string): string | null {
+  return INELIGIBLE.get(slug) ?? null;
 }
 
 /** The shipped odds: fitted odds, maturity decay, then the override haircut. */
@@ -1266,7 +1355,10 @@ export function buildRadar(snapshot: Snapshot): BuiltRadar {
     .map((_, i) => i)
     .sort((a, b) => catScores[b]! - catScores[a]! || (eligSlugs[a]! < eligSlugs[b]! ? -1 : eligSlugs[a]! > eligSlugs[b]! ? 1 : 0));
   // Top-10 stability: refit on each fold's training rows, rank the board rows.
-  const boardRows = snapshot.protocols.filter((p) => isRankable(p));
+  // The population is the 179 eligible rows — the ranked opportunities. The
+  // 4 coverage-only rows sit at $1 under every refit and cannot enter a top
+  // 10, so they are out of this population by construction, not by choice.
+  const boardRows = snapshot.protocols.filter((p) => isRankable(p) && !isIneligible(p.slug));
   const boardSlugs = boardRows.map((p) => p.slug);
   const stability = (ship: boolean): number => {
     const topSets: Set<string>[] = [];
@@ -1365,21 +1457,28 @@ export function buildRadar(snapshot: Snapshot): BuiltRadar {
     age: number | null;
     curve: number;
     odds: number;
+    fitted: number;
     ev: number;
     growth: number;
     growthMult: number;
   }
+  // The eligibility audit applies here, at board-construction time: the
+  // fifteen removed rows never reach the board, and the four coverage-only
+  // rows are scored at 0 with implied value $1 — the launch already
+  // happened, so the expected value of a future launch is nil, and $1 is
+  // the gate's minimum positive whole-dollar value. Their fitted odds are
+  // kept on the row so the audit's effect can be checked, not just trusted.
   const scored: Scored[] = snapshot.protocols
-    .filter((p) => isRankable(p))
+    .filter((p) => isRankable(p) && !INELIGIBLE_REMOVED.has(p.slug))
     .map((p) => {
       const age = ageDays(asOf, p.listed_at);
       const curve = curveValue(fit, p.tvl_usd);
       const growth = growthPct(p);
       const growthMult = growthMultiplier(p);
       const fitted = launchOdds(asOf, p, oddsModel);
-      const odds = shippedOdds(asOf, p, fitted);
-      const ev = Math.max(1, Math.round(curve * growthMult * odds));
-      return { p, age, curve, odds, ev, growth, growthMult };
+      const odds = isIneligible(p.slug) ? 0 : shippedOdds(asOf, p, fitted);
+      const ev = isIneligible(p.slug) ? 1 : Math.max(1, Math.round(curve * growthMult * odds));
+      return { p, age, curve, odds, fitted, ev, growth, growthMult };
     });
   scored.sort((a, b) => b.ev - a.ev || (a.p.slug < b.p.slug ? -1 : a.p.slug > b.p.slug ? 1 : 0));
 
@@ -1428,6 +1527,9 @@ export function buildRadar(snapshot: Snapshot): BuiltRadar {
       implied_value_usd: s.ev,
       curve_value_usd: Math.round(s.curve * s.growthMult),
       launch_odds: round4(s.odds),
+      raw_launch_odds: round4(s.fitted),
+      ineligible: isIneligible(s.p.slug),
+      eligibility_reason: eligibilityReason(s.p.slug),
       model: {
         curve_a: round4(fit.a),
         curve_b: round4(fit.b),
@@ -1475,6 +1577,9 @@ export function buildRadar(snapshot: Snapshot): BuiltRadar {
       set_aside: setAsideVersioned + setAsideExcluded,
       set_aside_versioned: setAsideVersioned,
       set_aside_excluded: setAsideExcluded,
+      ineligible: INELIGIBLE.size,
+      ineligible_removed: INELIGIBLE_REMOVED.size,
+      ineligible_coverage: INELIGIBLE_COVERAGE.size,
     },
     rows: board.map((r) => ({
       rank: r.rank,
@@ -1487,6 +1592,9 @@ export function buildRadar(snapshot: Snapshot): BuiltRadar {
       age_days: r.age_days,
       curve_value_usd: r.curve_value_usd,
       launch_odds: r.launch_odds,
+      raw_launch_odds: r.raw_launch_odds,
+      ineligible: r.ineligible,
+      eligibility_reason: r.eligibility_reason,
       implied_value_usd: r.implied_value_usd,
       rank_lo: r.rank_lo,
       rank_hi: r.rank_hi,

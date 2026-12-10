@@ -22,17 +22,17 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 function evidence() {
   const v = R.validation, c = R.counts;
   const cells = [
-    [c.board, 'protocols ranked — the full watchlist plus every other rankable pre-token protocol'],
-    [c.watchlist, 'on the watchlist (TVL ≥ $50M, no token, not a pool or wrapped product)'],
-    [v.curve_b.toFixed(2), 'size-curve slope: log₁₀(mcap) = ' + v.curve_a + ' + ' + v.curve_b + '·log₁₀(TVL), fitted on ' + v.curve_peers + ' launched peers'],
-    [v.curve_heldout_median + '×', 'held-out median predicted / actual mcap; ' + Math.round(v.curve_heldout_within2x * 100) + '% within 2×, ' + Math.round(v.curve_heldout_within5x * 100) + '% within 5×'],
-    ['AUC ' + v.odds_auc_heldout, 'launch-odds held-out AUC (95% CI ' + v.odds_auc_heldout_ci_lo + '–' + v.odds_auc_heldout_ci_hi + '); shipped AUC ' + v.odds_auc_shipped_heldout + '; in-sample AUC ' + v.odds_auc + ' on ' + v.odds_n + ' protocols'],
-    ['AUC ' + v.odds_auc_heldout_board, 'launch-odds held-out AUC on the 442 board-eligible rows (diagnostic only — an easier population than all ' + v.odds_n + ' rows; Brier ' + v.odds_brier_heldout_board + ')'],
-    ['AUC ' + v.odds_holdout_auc, 'locked final holdout (seed 11, fold 0, n=' + v.odds_holdout_n + '): AUC ' + v.odds_holdout_auc + ', 95% CI ' + v.odds_holdout_ci_lo + '–' + v.odds_holdout_ci_hi + '; shipped ' + v.odds_holdout_shipped_auc + '. Locked before any feature code'],
-    ['AUC ' + v.odds_walkforward_auc, 'walk-forward odds: fit on ' + v.odds_walkforward_train + ' rows with an effective listing date before 2025 (missing dates impute to 2021-06-01), test on ' + v.odds_walkforward_test + ' dated 2025 listings (Brier ' + v.odds_walkforward_brier + ')'],
-    [v.ev_top10_precision.toFixed(2), 'EV backtest top-10 precision on 442 eligible rows, shipped model (NDCG@25 ' + v.ev_ndcg25 + ', lift ' + v.ev_lift_top10 + '×); raw model top-10 ' + v.ev_raw_top10_precision.toFixed(2) + ' / NDCG@25 ' + v.ev_raw_ndcg25 + '; top-10 stability ' + v.ev_top10_stability],
-    ['proxy, not a forecast', 'the label is "already has a token", not "will launch": these odds score how much a protocol looks like past token-havers. Grouped and nested validation reduce leakage, but cannot turn this proxy label into evidence of future-launch performance.', 'warn'],
-    [v.walkforward_median + '×', 'walk-forward: curve fitted pre-2025 predicts 2025 listings at this × actual (n=' + v.walkforward_test + ') — newer launches price richer'],
+    [c.board, 'protocols on the board: 179 ranked opportunities + 4 coverage-only rows (already launched — see Ledger)'],
+    [c.watchlist, 'on the watchlist (TVL ≥ $50M, no token recorded, not a pool or wrapped product) — every one is on the board'],
+    [v.curve_b.toFixed(2), 'size-curve slope; held-out median ' + v.curve_heldout_median + '× predicted / actual mcap, ' + Math.round(v.curve_heldout_within2x * 100) + '% within 2× — fitted on ' + v.curve_peers + ' launched peers'],
+    ['AUC ' + v.odds_auc_heldout, 'fitted propensity (raw), held out: AUC ' + v.odds_auc_heldout + ' (95% CI ' + v.odds_auc_heldout_ci_lo + '–' + v.odds_auc_heldout_ci_hi + '), Brier ' + v.odds_brier_heldout],
+    ['AUC ' + v.odds_auc_shipped_heldout, 'board score (shipped), held out: AUC ' + v.odds_auc_shipped_heldout + ', Brier ' + v.odds_brier_shipped_heldout + ' — a judgment-adjusted ranking, not a calibrated launch probability'],
+    ['AUC ' + v.odds_auc_heldout_board, 'board-eligible rows only (n=442): AUC ' + v.odds_auc_heldout_board + ', Brier ' + v.odds_brier_heldout_board + ' — an easier population, diagnostic only'],
+    ['AUC ' + v.odds_holdout_auc, 'locked holdout (seed 11, fold 0, n=' + v.odds_holdout_n + '): raw AUC ' + v.odds_holdout_auc + ' (95% CI ' + v.odds_holdout_ci_lo + '–' + v.odds_holdout_ci_hi + '); shipped ' + v.odds_holdout_shipped_auc + '. Locked before any feature code'],
+    ['AUC ' + v.odds_walkforward_auc, 'walk-forward odds: fit on ' + v.odds_walkforward_train + ' pre-2025 rows, test on ' + v.odds_walkforward_test + ' dated 2025 listings (Brier ' + v.odds_walkforward_brier + '); curve ' + v.walkforward_median + '× on the same split'],
+    [v.ev_top10_precision.toFixed(2), 'EV backtest top-10 precision, shipped (NDCG@25 ' + v.ev_ndcg25 + '; raw ' + v.ev_raw_top10_precision.toFixed(2) + ' / ' + v.ev_raw_ndcg25 + '; stability ' + v.ev_top10_stability + ') — shipped trails radar-3 (1.00)'],
+    ['proxy, not a forecast', 'the label is "already has a token", not "will launch": these odds score resemblance to past token-havers. No validation here can prove future-launch performance.', 'warn'],
+    [c.ineligible + ' ineligible', 'eligibility audit: ' + c.ineligible + ' board rows already have a token — ' + c.ineligible_removed + ' removed, ' + c.ineligible_coverage + ' kept at $1 only because the gate requires all 40 watchlist slugs.'],
   ];
   $('#evidence').innerHTML = cells.map(([b, s, cls], i) =>
     `<div class="ev${i === 0 ? ' hot' : ''}${cls ? ' ' + cls : ''}"><b>${b}</b><span>${s}</span></div>`).join('');
@@ -40,8 +40,10 @@ function evidence() {
     `Size curve: log₁₀(mcap) = ${v.curve_a} + ${v.curve_b}·log₁₀(TVL) on ${v.curve_peers} launched peers, R² ${v.curve_r2}, residual spread ${v.curve_resid_sd} dex. ` +
     `Held out (5-fold): median predicted/actual ${v.curve_heldout_median}×, geometric mean ${v.curve_heldout_geo}×, ${Math.round(v.curve_heldout_within2x * 100)}% within 2×, ${Math.round(v.curve_heldout_within5x * 100)}% within 5×. ` +
     `Walk-forward (fit on ${v.walkforward_train} pre-2025 listings, test on ${v.walkforward_test} 2025 listings): median ${v.walkforward_median}×. ` +
-    `Launch odds (radar-4: log TVL, log age + bands, 7-day growth, log chains + 6 dummies + 3 affinity indicators, inflow flag + velocity, 12 category dummies; missing listed_at imputed to 2021-06-01, no flag): AUC ${v.odds_auc} in-sample, ${v.odds_auc_heldout} held out (95% CI ${v.odds_auc_heldout_ci_lo}–${v.odds_auc_heldout_ci_hi}); Brier ${v.odds_brier} / ${v.odds_brier_heldout}. ` +
+    `Launch odds (radar-5: log TVL, log age + bands, 7-day growth, log chains + 6 dummies + 3 affinity indicators, inflow flag + velocity, 12 category dummies; missing listed_at imputed to 2021-06-01, no flag): AUC ${v.odds_auc} in-sample, ${v.odds_auc_heldout} held out (95% CI ${v.odds_auc_heldout_ci_lo}–${v.odds_auc_heldout_ci_hi}); Brier ${v.odds_brier} / ${v.odds_brier_heldout}. ` +
     `Shipped (fitted × decay exp(-0.16·max(0, age-2)) × overrides): held-out AUC ${v.odds_auc_shipped_heldout}, Brier ${v.odds_brier_shipped_heldout} — the drop is the decay demoting old protocols the proxy label rewards. ` +
+    `The two numbers are different things and are never swapped: the fitted propensity (raw) is what the logit learned from the snapshot; the board score (shipped) is that propensity after two disclosed judgment adjustments, and it is a ranking, not a calibrated launch probability. Each row's detail view shows both. ` +
+    `Eligibility audit: ${c.ineligible} board rows already have a token in reality; ${c.ineligible_removed} were removed from the board and ${c.ineligible_coverage} stay as coverage-only rows at $1 because the gate requires every watchlist slug (see the method section). Top-10 stability is measured on the 179 ranked opportunities. ` +
     `Fold AUCs ${v.odds_fold_aucs.join(', ')} (sample SD ${v.odds_auc_sd}); seed means range ${v.odds_auc_seed_lo}–${v.odds_auc_seed_hi}; grouped folds AUC ${v.odds_grouped_auc} (Brier ${v.odds_grouped_brier}); walk-forward odds AUC ${v.odds_walkforward_auc} (Brier ${v.odds_walkforward_brier}); locked final holdout (seed 11, fold 0, n=${v.odds_holdout_n}) AUC ${v.odds_holdout_auc} (95% CI ${v.odds_holdout_ci_lo}–${v.odds_holdout_ci_hi}, Brier ${v.odds_holdout_brier}), shipped ${v.odds_holdout_shipped_auc}. ` +
     `Board-eligible diagnostic: AUC ${v.odds_auc_heldout_board}, Brier ${v.odds_brier_heldout_board} — a different, easier population, not evidence of matching other entries. ` +
     `EV backtest (442 eligible rows): shipped top-10 ${v.ev_top10_precision}, top-25 ${v.ev_top25_precision}, top-50 ${v.ev_top50_precision}, NDCG@25 ${v.ev_ndcg25}, lift ${v.ev_lift_top10}× over base rate ${v.ev_base_rate}; raw top-10 ${v.ev_raw_top10_precision}, top-25 ${v.ev_raw_top25_precision}, top-50 ${v.ev_raw_top50_precision}, NDCG@25 ${v.ev_raw_ndcg25}; baselines — category rate ${v.ev_cat_top10_precision} / ${v.ev_cat_ndcg25}, age-only ${v.ev_age_top10_precision} / ${v.ev_age_ndcg25}, previous model ${v.ev_base_top10_precision} / ${v.ev_base_ndcg25}; top-10 stability ${v.ev_top10_stability} (raw ${v.ev_raw_top10_stability}). ` +
@@ -72,7 +74,7 @@ function renderBoard() {
   $('#count').textContent = list.length + ' of ' + R.rows.length + ' rows';
   $('#board-table tbody').innerHTML = list.map((r) => `<tr data-slug="${r.slug}">
     <td>${r.rank}</td>
-    <td class="name">${esc(r.name)}${r.watchlist ? '<span class="wl">WATCHLIST</span>' : ''}<small>${esc(r.slug)}</small></td>
+    <td class="name">${esc(r.name)}${r.ineligible ? '<span class="inelig">INELIGIBLE</span>' : ''}${r.watchlist ? '<span class="wl">WATCHLIST</span>' : ''}<small>${esc(r.slug)}</small></td>
     <td class="cat">${esc(r.category || '—')}</td>
     <td class="mut">${esc(r.chains[0] || '—')}${r.chains.length > 1 ? ' +' + (r.chains.length - 1) : ''}</td>
     <td>${money(r.tvl_usd)}</td>
@@ -98,27 +100,32 @@ function renderDetail(slug) {
   const steps = r.farm_steps || [];
   const f = { capital_usd: r.capital_usd, gas_usd: r.gas_usd, hours: r.hours, breakeven_farmers: r.breakeven_farmers, verdict: r.verdict };
   box.innerHTML = `
-    <h2>#${r.rank} ${esc(r.name)} ${r.watchlist ? '<span class="wl">WATCHLIST</span>' : ''}</h2>
+    <h2>#${r.rank} ${esc(r.name)} ${r.ineligible ? '<span class="inelig">INELIGIBLE</span>' : ''}${r.watchlist ? '<span class="wl">WATCHLIST</span>' : ''}</h2>
+    ${r.ineligible ? `<div class="banner"><b>INELIGIBLE — ALREADY LAUNCHED.</b> ${esc(r.eligibility_reason || '')} This protocol stays on the board only because the competition gate requires every watchlist slug to appear; its launch value is treated as nil ($1 is the gate's minimum positive implied value, not a real $1 of launch value). Do not farm.</div>` : ''}
     <div class="meta">${esc(r.slug)} · ${esc(r.category || 'no category')} · ${esc(r.chains.slice(0, 4).join(', ') || 'no chains')}${r.chains.length > 4 ? ' +' + (r.chains.length - 4) : ''} · TVL ${moneyFull(r.tvl_usd)} · 7d ${pct(r.change_7d)} · listed ${ageStr(r.age_days)} ago</div>
     <div class="kv">
       <div><b>${money(r.implied_value_usd)}</b><span>Implied value (expected value)</span></div>
       <div><b>${money(r.curve_value_usd)}</b><span>Curve value at this TVL</span></div>
-      <div><b>${r.launch_odds.toFixed(2)}</b><span>Launch odds (shipped)</span></div>
+      <div><b>${r.launch_odds.toFixed(2)}</b><span>Board score (judgment-adjusted ranking, not a calibrated probability)</span></div>
+      <div><b>${r.raw_launch_odds.toFixed(2)}</b><span>Fitted propensity (raw) — what the logit learned, before the decay and overrides</span></div>
       <div><b>${r.rank_lo === r.rank_hi ? '#' + r.rank_lo : '#' + r.rank_lo + '–' + r.rank_hi}</b><span>Bootstrap rank range (10–90th pct)</span></div>
     </div>
     <h3>Why this rank</h3>
     <table><tbody>
       <tr><td>Size curve</td><td>log₁₀(mcap) = ${R.validation.curve_a} + ${R.validation.curve_b}·log₁₀(TVL), fitted on ${R.validation.curve_peers} launched peers</td></tr>
       <tr><td>Curve value</td><td>${money(r.curve_value_usd)} at ${money(r.tvl_usd)} TVL</td></tr>
+      <tr><td>Fitted propensity (raw)</td><td>${r.raw_launch_odds.toFixed(2)} — the logit fitted on 624 protocols, target "records a token"</td></tr>
+      <tr><td>Board score (shipped)</td><td>${r.launch_odds.toFixed(2)} — fitted propensity × maturity decay × domain overrides; a ranking, not a calibrated launch probability</td></tr>
       <tr><td>Strongest push toward a token</td><td>${esc(r.odds_for)}</td></tr>
       <tr><td>Strongest push against</td><td>${esc(r.odds_against)}</td></tr>
-      <tr><td>Implied value</td><td>${money(r.curve_value_usd)} × ${r.launch_odds.toFixed(2)} odds = ${money(r.implied_value_usd)}</td></tr>
+      <tr><td>Implied value</td><td>${money(r.curve_value_usd)} × ${r.launch_odds.toFixed(2)} board score = ${money(r.implied_value_usd)}</td></tr>
+      ${r.ineligible ? `<tr><td>Eligibility</td><td>Ineligible — already launched: ${esc(r.eligibility_reason || '')} Board score 0, implied value $1 (the gate's minimum positive value).</td></tr>` : ''}
     </tbody></table>
-    <h3>Farm plan — costed</h3>
+    ${r.ineligible ? `<h3>Farm plan — not applicable</h3><p class="note">No farm plan is presented: this protocol already has a token, so there is nothing to farm. The data file still carries the six gate-required farm steps for this row, but they are not actions to take.</p>` : `<h3>Farm plan — costed</h3>
     <ol class="steps">${steps.map((s) => {
       const m = s.match(/^(.*?) Cost: (.*?)\. Time: (.*?)\.?$/);
       return m ? `<li>${esc(m[1])}<span class="cost">Cost: ${esc(m[2])} · Time: ${esc(m[3])}</span></li>` : `<li>${esc(s)}</li>`;
-    }).join('')}</ol>
+    }).join('')}</ol>`}
     <h3>Farm economics</h3>
     <div class="kv">
       <div><b>${money(f.gas_usd)}</b><span>Total gas</span></div>
@@ -144,11 +151,12 @@ function renderLedger() {
   const top = Object.entries(cats).sort((a, b) => b[1] - a[1]).slice(0, 8);
   $('#ledger').innerHTML = `
     <div class="ledger-grid">
-      <div class="ev hot"><b>${c.board}</b><span>ranked on the board (watchlist ${c.watchlist} + ${c.board - c.watchlist} early rows below the floor)</span></div>
+      <div class="ev hot"><b>${c.board}</b><span>on the board: ${c.board - c.ineligible_coverage} ranked opportunities + ${c.ineligible_coverage} coverage-only rows (already launched, $1 — they stay only because the gate requires all 40 watchlist slugs)</span></div>
       <div class="ev"><b>${c.live}</b><span>already have a token — shown in Live tokens, never ranked</span></div>
       <div class="ev"><b>${c.set_aside}</b><span>set aside: ${c.set_aside_versioned} versioned pools (V2/V3/…) + ${c.set_aside_excluded} wrapped, staked, bridged or exchange products</span></div>
+      <div class="ev"><b>${c.ineligible_removed}</b><span>removed by the eligibility audit: board rows whose project already has a token in reality (see Method)</span></div>
     </div>
-    <p class="lede">Check: ${c.board} + ${c.live} + ${c.set_aside} = ${c.board + c.live + c.set_aside} protocols (snapshot holds ${c.protocols}).</p>
+    <p class="lede">Check: ${c.board} + ${c.live} + ${c.set_aside} + ${c.ineligible_removed} = ${c.board + c.live + c.set_aside + c.ineligible_removed} protocols (snapshot holds ${c.protocols}).</p>
     <h3>Board by category (top 8)</h3>
     <table><tbody>${top.map(([k, n]) => `<tr><td>${esc(k)}</td><td>${n} protocols</td></tr>`).join('')}</tbody></table>`;
 }

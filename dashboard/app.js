@@ -43,7 +43,7 @@ function evidence() {
     `Fitted launch odds (radar-6: log TVL, log age + bands, 7-day growth, log chains + 6 dummies + 3 affinity indicators, inflow flag + velocity, 12 category dummies; missing listed_at imputed to 2021-06-01, no flag): AUC ${v.odds_auc} in-sample, ${v.odds_auc_heldout} held out (95% CI ${v.odds_auc_heldout_ci_lo}–${v.odds_auc_heldout_ci_hi}); Brier ${v.odds_brier} / ${v.odds_brier_heldout}. ` +
     `Shipped (fitted × decay exp(-0.16·max(0, age-2)) × overrides): held-out AUC ${v.odds_auc_shipped_heldout}, Brier ${v.odds_brier_shipped_heldout} — the drop is the decay demoting old protocols the proxy label rewards. ` +
     `The two numbers are different things and are never swapped: the fitted propensity (raw) is what the logit learned from the snapshot; the board score (shipped) is that propensity after two disclosed judgment adjustments, and it is a ranking, not a calibrated launch probability. Each row's detail view shows both. ` +
-    `Eligibility audit, frozen as of Nov 14, 2026 (the snapshot date): ${c.ineligible} rows had already launched a token by then; ${c.ineligible_removed} were removed from the board and ${c.ineligible_coverage} stay as coverage-only rows at $1 because the gate requires every watchlist slug (see the method section). Extended Perps was restored as snapshot-eligible — its XTEN token launched Nov 30, 2026, after the snapshot — and its current status is flagged in its detail view and the ledger. Top-10 stability is measured on the ${c.board - c.ineligible_coverage} ranked opportunities. ` +
+    `Eligibility audit, frozen as of Nov 14, 2026 (the snapshot date): ${c.ineligible} rows had already launched a token by then; ${c.ineligible_removed} were removed from the board and ${c.ineligible_coverage} stay as coverage-only rows at $1 because the gate requires every watchlist slug (see the method section). Extended Perps was restored as snapshot-eligible — its XTEN token launched Nov 30, 2026, after the snapshot — and its current status is flagged in its board row, detail view and the ledger, with displayed verdict SKIP today and FARM as the Nov 14 snapshot verdict. Top-10 stability is measured on the ${c.board - c.ineligible_coverage} ranked opportunities. ` +
     `Fold AUCs ${v.odds_fold_aucs.join(', ')} (sample SD ${v.odds_auc_sd}); seed means range ${v.odds_auc_seed_lo}–${v.odds_auc_seed_hi}; grouped folds AUC ${v.odds_grouped_auc} (Brier ${v.odds_grouped_brier}); walk-forward fitted odds AUC ${v.odds_walkforward_auc} (Brier ${v.odds_walkforward_brier}); locked final holdout (seed 11, fold 0, n=${v.odds_holdout_n}) AUC ${v.odds_holdout_auc} (95% CI ${v.odds_holdout_ci_lo}–${v.odds_holdout_ci_hi}, Brier ${v.odds_holdout_brier}), shipped ${v.odds_holdout_shipped_auc}. ` +
     `Board-eligible diagnostic: AUC ${v.odds_auc_heldout_board}, Brier ${v.odds_brier_heldout_board} — a different, easier population, not evidence of matching other entries. ` +
     `EV backtest (442 eligible rows): shipped top-10 ${v.ev_top10_precision}, top-25 ${v.ev_top25_precision}, top-50 ${v.ev_top50_precision}, NDCG@25 ${v.ev_ndcg25}, lift ${v.ev_lift_top10}× over base rate ${v.ev_base_rate}; raw top-10 ${v.ev_raw_top10_precision}, top-25 ${v.ev_raw_top25_precision}, top-50 ${v.ev_raw_top50_precision}, NDCG@25 ${v.ev_raw_ndcg25}; baselines — category rate ${v.ev_cat_top10_precision} / ${v.ev_cat_ndcg25}, age-only ${v.ev_age_top10_precision} / ${v.ev_age_ndcg25}, previous model ${v.ev_base_top10_precision} / ${v.ev_base_ndcg25}; top-10 stability ${v.ev_top10_stability} (raw ${v.ev_raw_top10_stability}). ` +
@@ -74,7 +74,7 @@ function renderBoard() {
   $('#count').textContent = list.length + ' of ' + R.rows.length + ' rows';
   $('#board-table tbody').innerHTML = list.map((r) => `<tr data-slug="${r.slug}">
     <td>${r.rank}</td>
-    <td class="name">${esc(r.name)}${r.ineligible ? '<span class="inelig">INELIGIBLE</span>' : ''}${r.watchlist ? '<span class="wl">WATCHLIST</span>' : ''}<small>${esc(r.slug)}</small>${r.ineligible ? '<small>Coverage-only: already launched — kept only because the gate requires all 40 watchlist slugs (see Method)</small>' : ''}</td>
+    <td class="name">${esc(r.name)}${r.ineligible ? '<span class="inelig">INELIGIBLE</span>' : ''}${r.watchlist ? '<span class="wl">WATCHLIST</span>' : ''}<small>${esc(r.slug)}</small>${r.row_status ? `<small class="row-status">${esc(r.row_status)}</small>` : ''}${r.ineligible ? '<small>Coverage-only: already launched — kept only because the gate requires all 40 watchlist slugs (see Method)</small>' : ''}</td>
     <td class="cat">${esc(r.category || '—')}</td>
     <td class="mut">${esc(r.chains[0] || '—')}${r.chains.length > 1 ? ' +' + (r.chains.length - 1) : ''}</td>
     <td>${money(r.tvl_usd)}</td>
@@ -84,7 +84,7 @@ function renderBoard() {
     <td>${r.launch_odds.toFixed(2)}</td>
     <td class="num">${money(r.implied_value_usd)}</td>
     <td class="mut">${r.rank_lo === r.rank_hi ? r.rank_lo : r.rank_lo + '–' + r.rank_hi}</td>
-    <td><span class="pill ${r.verdict}">${r.verdict}</span></td></tr>`).join('');
+    <td><span class="pill ${r.verdict}">${r.verdict}</span>${r.snapshot_verdict ? `<span class="snap">Snapshot verdict (Nov 14): ${r.snapshot_verdict}</span>` : ''}</td></tr>`).join('');
 }
 function fillFilters() {
   const cats = [...new Set(R.rows.map((r) => r.category).filter(Boolean))].sort();
@@ -101,6 +101,7 @@ function renderDetail(slug) {
   const f = { capital_usd: r.capital_usd, gas_usd: r.gas_usd, hours: r.hours, breakeven_farmers: r.breakeven_farmers, verdict: r.verdict };
   box.innerHTML = `
     <h2>#${r.rank} ${esc(r.name)} ${r.ineligible ? '<span class="inelig">INELIGIBLE</span>' : ''}${r.watchlist ? '<span class="wl">WATCHLIST</span>' : ''}</h2>
+    ${r.row_status ? `<div class="banner warn"><b>${esc(r.row_status)}.</b> Displayed verdict today: <b>${r.verdict}</b>. Snapshot verdict (Nov 14, 2026): <b>${esc(r.snapshot_verdict || '')}</b> — the token launched Nov 30, after the snapshot, so the snapshot score, rank and farm plan are kept as history. Do not farm now.</div>` : ''}
     ${r.ineligible ? `<div class="banner"><b>INELIGIBLE — ALREADY LAUNCHED.</b> ${esc(r.eligibility_reason || '')} This protocol stays on the board only because the competition gate requires every watchlist slug to appear; its launch value is treated as nil ($1 is the gate's minimum positive implied value, not a real $1 of launch value). Do not farm.</div>` : ''}
     ${r.current_status ? `<div class="banner info"><b>POST-SNAPSHOT NOTE.</b> ${esc(r.current_status)}</div>` : ''}
     <div class="meta">${esc(r.slug)} · ${esc(r.category || 'no category')} · ${esc(r.chains.slice(0, 4).join(', ') || 'no chains')}${r.chains.length > 4 ? ' +' + (r.chains.length - 4) : ''} · TVL ${moneyFull(r.tvl_usd)} · 7d ${pct(r.change_7d)} · listed ${ageStr(r.age_days)} ago</div>
@@ -123,7 +124,7 @@ function renderDetail(slug) {
       ${r.ineligible ? `<tr><td>Eligibility</td><td>Ineligible — already launched: ${esc(r.eligibility_reason || '')} Board score 0, implied value $1 (the gate's minimum positive value).</td></tr>` : ''}
       ${r.current_status ? `<tr><td>Current status</td><td>${esc(r.current_status)}</td></tr>` : ''}
     </tbody></table>
-    ${r.ineligible ? `<h3>Farm plan — not applicable</h3><p class="note">No farm plan is presented: this protocol already has a token, so there is nothing to farm. The data file still carries the six gate-required farm steps for this row, but they are not actions to take.</p>` : `<h3>Farm plan — costed</h3>
+    ${r.ineligible ? `<h3>Farm plan — not applicable</h3><p class="note">No farm plan is presented: this protocol already has a token, so there is nothing to farm. The data file still carries the six gate-required farm steps for this row, but they are not actions to take.</p>` : `<h3>Farm plan — costed${r.row_status ? ' (snapshot plan, Nov 14)' : ''}</h3>
     <ol class="steps">${steps.map((s) => {
       const m = s.match(/^(.*?) Cost: (.*?)\. Time: (.*?)\.?$/);
       return m ? `<li>${esc(m[1])}<span class="cost">Cost: ${esc(m[2])} · Time: ${esc(m[3])}</span></li>` : `<li>${esc(s)}</li>`;

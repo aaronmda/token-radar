@@ -92,7 +92,7 @@
 // generation event was November 30, 2026 — after the November 14 snapshot —
 // so as of the snapshot it was eligible, and it is ranked normally on its
 // snapshot record. Its current status (it has a token as of today) is flagged
-// separately, in its detail view and in the ledger, as a post-snapshot note:
+// separately, in its board row, detail view and ledger, as a post-snapshot note:
 // the flag is an annotation, not a second odds tweak, and it does not change
 // the row's score. The 144 pre-token protocols set aside by the rankability
 // rule (versioned pools, wrapped/staked/bridged or exchange products) cannot
@@ -214,6 +214,8 @@ export interface BoardRow {
   ineligible: boolean;
   eligibility_reason: string | null;
   current_status: string | null;
+  snapshot_verdict: 'FARM' | 'WATCH' | 'SKIP' | null;
+  row_status: string | null;
   model: {
     curve_a: number;
     curve_b: number;
@@ -254,6 +256,8 @@ export interface RadarRow {
   ineligible: boolean;
   eligibility_reason: string | null;
   current_status: string | null;
+  snapshot_verdict: 'FARM' | 'WATCH' | 'SKIP' | null;
+  row_status: string | null;
   implied_value_usd: number;
   rank_lo: number;
   rank_hi: number;
@@ -836,8 +840,9 @@ export function overrideHaircut(slug: string): number {
 /**
  * Eligibility audit, radar-6: every board row whose tracked project had
  * already launched its own native or governance token by November 14, 2026,
- * the snapshot date, verified by web search (2026-12-10) against the
- * project's own record. The four watchlist slugs stay on the board as
+ * the snapshot date — or sits inside an already-tokenized ecosystem whose
+ * tokens govern and power it — verified by web search (2026-12-10) against
+ * the project's own record. The four watchlist slugs stay on the board as
  * coverage-only rows (the gate requires every watchlist slug); the other
  * fourteen are removed outright. Each reason names the token and the date it
  * went live, so the cutoff can be checked row by row. See the model header
@@ -883,13 +888,25 @@ export function eligibilityReason(slug: string): string | null {
  * Perps is the one row the cutoff rule restored: XTEN's token generation
  * event was Nov 30, 2026, sixteen days after the snapshot, so the row is
  * ranked normally on its snapshot record and its current status is flagged
- * separately in its detail view and in the ledger.
+ * separately in its board row, detail view and ledger.
  */
 const POST_SNAPSHOT_STATUS: ReadonlyMap<string, string> = new Map([
   ['extended-perps', 'XTEN token generation event Nov 30, 2026 — after the Nov 14, 2026 snapshot cutoff. Snapshot-eligible as of Nov 14, 2026; ranked on its snapshot record. Current status: has a token.'],
 ]);
 export function postSnapshotStatus(slug: string): string | null {
   return POST_SNAPSHOT_STATUS.get(slug) ?? null;
+}
+
+/**
+ * The one-line row status shown in the board row itself, radar-6 patch: a
+ * reader must see, without opening the detail view, that the launch already
+ * happened. Same annotation as POST_SNAPSHOT_STATUS, shorter and actionable.
+ */
+const POST_SNAPSHOT_ROW_STATUS: ReadonlyMap<string, string> = new Map([
+  ['extended-perps', 'Token launched Nov 30 — do not farm now'],
+]);
+export function postSnapshotRowStatus(slug: string): string | null {
+  return POST_SNAPSHOT_ROW_STATUS.get(slug) ?? null;
 }
 
 /** The shipped board score: fitted odds, maturity decay, then the override haircut. */
@@ -1556,6 +1573,11 @@ export function buildRadar(snapshot: Snapshot): BuiltRadar {
     const breakeven = Math.floor((s.ev * AIRDROP_SHARE) / Math.max(economics.gas_usd, 0.01));
     const verdict: 'FARM' | 'WATCH' | 'SKIP' =
       breakeven >= FARM_THRESHOLD ? 'FARM' : breakeven >= WATCH_THRESHOLD ? 'WATCH' : 'SKIP';
+    // Display-only patch, radar-6: a row with a post-snapshot status keeps
+    // its computed verdict as the snapshot verdict, and the dashboard shows
+    // SKIP as today's verdict instead. The farm economics, score, rank and
+    // implied value are history and do not change.
+    const rowStatus = postSnapshotRowStatus(s.p.slug);
     const { forLabel, againstLabel } = oddsContributions(asOf, s.p, oddsModel);
     const range = rankRange(s.p.slug);
     return {
@@ -1580,6 +1602,8 @@ export function buildRadar(snapshot: Snapshot): BuiltRadar {
       ineligible: isIneligible(s.p.slug),
       eligibility_reason: eligibilityReason(s.p.slug),
       current_status: postSnapshotStatus(s.p.slug),
+      snapshot_verdict: rowStatus ? verdict : null,
+      row_status: rowStatus,
       model: {
         curve_a: round4(fit.a),
         curve_b: round4(fit.b),
@@ -1646,11 +1670,13 @@ export function buildRadar(snapshot: Snapshot): BuiltRadar {
       ineligible: r.ineligible,
       eligibility_reason: r.eligibility_reason,
       current_status: r.current_status,
+      snapshot_verdict: r.snapshot_verdict,
+      row_status: r.row_status,
       implied_value_usd: r.implied_value_usd,
       rank_lo: r.rank_lo,
       rank_hi: r.rank_hi,
       watchlist: r.watchlist,
-      verdict: r.farm.verdict,
+      verdict: r.row_status ? 'SKIP' : r.farm.verdict,
       breakeven_farmers: r.farm.breakeven_farmers,
       gas_usd: r.farm.gas_usd,
       capital_usd: r.farm.capital_usd,

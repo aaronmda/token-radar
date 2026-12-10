@@ -1,19 +1,11 @@
-// Token Radar dashboard: renders window.RADAR (written by main.ts from the
-// snapshot) as a sortable, filterable board plus detail, live-token, ledger
-// and method views. No network: every number on the page comes from data.js,
-// which main.ts builds from the same board.json the gate checks.
-//
-// Routing is by hash, so each view has a stable address for screenshots:
-//   #board            the ranked board (default)
-//   #watchlist        the board, watchlist-only filter on
-//   #detail-<slug>    one protocol's model breakdown + farm plan
-//   #live #ledger #method
+// Token Radar dashboard: renders window.RADAR as a sortable board plus
+// detail, live-token, ledger and method views. Routing by hash:
+//   #board  #watchlist  #detail-<slug>  #live  #ledger  #method
 'use strict';
 const R = window.RADAR;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 
-/* ---------- formatting ---------- */
 const money = (v) => {
   if (v === null || v === undefined) return '—';
   const a = Math.abs(v);
@@ -27,7 +19,6 @@ const pct = (v) => (v === null || v === undefined ? '—' : (v > 0 ? '+' : '') +
 const ageStr = (d) => (d === null || d === undefined ? 'unknown' : d >= 365 ? (d / 365).toFixed(1) + 'y' : d + 'd');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-/* ---------- evidence strip ---------- */
 function evidence() {
   const v = R.validation, c = R.counts;
   const cells = [
@@ -35,10 +26,11 @@ function evidence() {
     [c.watchlist, 'on the watchlist (TVL ≥ $50M, no token, not a pool or wrapped product)'],
     [v.curve_b.toFixed(2), 'size-curve slope: log₁₀(mcap) = ' + v.curve_a + ' + ' + v.curve_b + '·log₁₀(TVL), fitted on ' + v.curve_peers + ' launched peers'],
     [v.curve_heldout_median + '×', 'held-out median predicted / actual mcap; ' + Math.round(v.curve_heldout_within2x * 100) + '% within 2×, ' + Math.round(v.curve_heldout_within5x * 100) + '% within 5×'],
-    ['AUC ' + v.odds_auc_heldout, 'launch-odds held-out AUC (Brier ' + v.odds_brier_heldout + '); in-sample AUC ' + v.odds_auc + ' on ' + v.odds_n + ' protocols'],
+    ['AUC ' + v.odds_auc_heldout, 'launch-odds held-out AUC (95% CI ' + v.odds_auc_heldout_ci_lo + '–' + v.odds_auc_heldout_ci_hi + '); shipped AUC ' + v.odds_auc_shipped_heldout + '; in-sample AUC ' + v.odds_auc + ' on ' + v.odds_n + ' protocols'],
     ['AUC ' + v.odds_auc_heldout_board, 'launch-odds held-out AUC on the 442 board-eligible rows (diagnostic only — an easier population than all ' + v.odds_n + ' rows; Brier ' + v.odds_brier_heldout_board + ')'],
-    ['AUC ' + v.odds_walkforward_auc, 'walk-forward odds: fit on ' + v.odds_walkforward_train + ' pre-2025 listings, test on ' + v.odds_walkforward_test + ' 2025 listings (Brier ' + v.odds_walkforward_brier + ')'],
-    [v.ev_top10_precision.toFixed(2), 'EV backtest top-10 precision on 442 eligible rows (NDCG@25 ' + v.ev_ndcg25 + ', lift ' + v.ev_lift_top10 + '×); top-10 stability ' + v.ev_top10_stability + ' across folds'],
+    ['AUC ' + v.odds_holdout_auc, 'locked final holdout (seed 11, fold 0, n=' + v.odds_holdout_n + '): AUC ' + v.odds_holdout_auc + ', 95% CI ' + v.odds_holdout_ci_lo + '–' + v.odds_holdout_ci_hi + '; shipped ' + v.odds_holdout_shipped_auc + '. Locked before any feature code'],
+    ['AUC ' + v.odds_walkforward_auc, 'walk-forward odds: fit on ' + v.odds_walkforward_train + ' rows with an effective listing date before 2025 (missing dates impute to 2021-06-01), test on ' + v.odds_walkforward_test + ' dated 2025 listings (Brier ' + v.odds_walkforward_brier + ')'],
+    [v.ev_top10_precision.toFixed(2), 'EV backtest top-10 precision on 442 eligible rows, shipped model (NDCG@25 ' + v.ev_ndcg25 + ', lift ' + v.ev_lift_top10 + '×); raw model top-10 ' + v.ev_raw_top10_precision.toFixed(2) + ' / NDCG@25 ' + v.ev_raw_ndcg25 + '; top-10 stability ' + v.ev_top10_stability],
     ['proxy, not a forecast', 'the label is "already has a token", not "will launch": these odds score how much a protocol looks like past token-havers. Grouped and nested validation reduce leakage, but cannot turn this proxy label into evidence of future-launch performance.', 'warn'],
     [v.walkforward_median + '×', 'walk-forward: curve fitted pre-2025 predicts 2025 listings at this × actual (n=' + v.walkforward_test + ') — newer launches price richer'],
   ];
@@ -46,18 +38,18 @@ function evidence() {
     `<div class="ev${i === 0 ? ' hot' : ''}${cls ? ' ' + cls : ''}"><b>${b}</b><span>${s}</span></div>`).join('');
   $('#method-numbers').textContent =
     `Size curve: log₁₀(mcap) = ${v.curve_a} + ${v.curve_b}·log₁₀(TVL) on ${v.curve_peers} launched peers, R² ${v.curve_r2}, residual spread ${v.curve_resid_sd} dex. ` +
-    `Held out (5-fold, by slug hash): median predicted/actual ${v.curve_heldout_median}×, geometric mean ${v.curve_heldout_geo}×, ${Math.round(v.curve_heldout_within2x * 100)}% within 2×, ${Math.round(v.curve_heldout_within5x * 100)}% within 5×. ` +
+    `Held out (5-fold): median predicted/actual ${v.curve_heldout_median}×, geometric mean ${v.curve_heldout_geo}×, ${Math.round(v.curve_heldout_within2x * 100)}% within 2×, ${Math.round(v.curve_heldout_within5x * 100)}% within 5×. ` +
     `Walk-forward (fit on ${v.walkforward_train} pre-2025 listings, test on ${v.walkforward_test} 2025 listings): median ${v.walkforward_median}×. ` +
-    `Launch odds (radar-3 features: log TVL, log age with age-band dummies, 7-day growth, log chain count with six chain dummies, a listed_at-missing flag, twelve category dummies): AUC ${v.odds_auc} in-sample, ${v.odds_auc_heldout} held out; Brier ${v.odds_brier} / ${v.odds_brier_heldout}. ` +
-    `Fold AUCs ${v.odds_fold_aucs.join(', ')} (sample SD ${v.odds_auc_sd}); seed means range ${v.odds_auc_seed_lo}–${v.odds_auc_seed_hi}; grouped folds AUC ${v.odds_grouped_auc} (Brier ${v.odds_grouped_brier}); walk-forward odds AUC ${v.odds_walkforward_auc} (Brier ${v.odds_walkforward_brier}); untouched final holdout (n=${v.odds_holdout_n}) AUC ${v.odds_holdout_auc} (Brier ${v.odds_holdout_brier}). ` +
+    `Launch odds (radar-4: log TVL, log age + bands, 7-day growth, log chains + 6 dummies + 3 affinity indicators, inflow flag + velocity, 12 category dummies; missing listed_at imputed to 2021-06-01, no flag): AUC ${v.odds_auc} in-sample, ${v.odds_auc_heldout} held out (95% CI ${v.odds_auc_heldout_ci_lo}–${v.odds_auc_heldout_ci_hi}); Brier ${v.odds_brier} / ${v.odds_brier_heldout}. ` +
+    `Shipped (fitted × decay exp(-0.16·max(0, age-2)) × overrides): held-out AUC ${v.odds_auc_shipped_heldout}, Brier ${v.odds_brier_shipped_heldout} — the drop is the decay demoting old protocols the proxy label rewards. ` +
+    `Fold AUCs ${v.odds_fold_aucs.join(', ')} (sample SD ${v.odds_auc_sd}); seed means range ${v.odds_auc_seed_lo}–${v.odds_auc_seed_hi}; grouped folds AUC ${v.odds_grouped_auc} (Brier ${v.odds_grouped_brier}); walk-forward odds AUC ${v.odds_walkforward_auc} (Brier ${v.odds_walkforward_brier}); locked final holdout (seed 11, fold 0, n=${v.odds_holdout_n}) AUC ${v.odds_holdout_auc} (95% CI ${v.odds_holdout_ci_lo}–${v.odds_holdout_ci_hi}, Brier ${v.odds_holdout_brier}), shipped ${v.odds_holdout_shipped_auc}. ` +
     `Board-eligible diagnostic: AUC ${v.odds_auc_heldout_board}, Brier ${v.odds_brier_heldout_board} — a different, easier population, not evidence of matching other entries. ` +
-    `EV backtest on the 442 eligible rows: top-10 precision ${v.ev_top10_precision}, top-25 ${v.ev_top25_precision}, top-50 ${v.ev_top50_precision}, NDCG@25 ${v.ev_ndcg25}, lift ${v.ev_lift_top10}× over the base rate ${v.ev_base_rate}; baselines — category rate top-10 ${v.ev_cat_top10_precision} / NDCG@25 ${v.ev_cat_ndcg25}, age-only ${v.ev_age_top10_precision} / ${v.ev_age_ndcg25}, previous model ${v.ev_base_top10_precision} / ${v.ev_base_ndcg25}; top-10 stability ${v.ev_top10_stability}. ` +
+    `EV backtest (442 eligible rows): shipped top-10 ${v.ev_top10_precision}, top-25 ${v.ev_top25_precision}, top-50 ${v.ev_top50_precision}, NDCG@25 ${v.ev_ndcg25}, lift ${v.ev_lift_top10}× over base rate ${v.ev_base_rate}; raw top-10 ${v.ev_raw_top10_precision}, top-25 ${v.ev_raw_top25_precision}, top-50 ${v.ev_raw_top50_precision}, NDCG@25 ${v.ev_raw_ndcg25}; baselines — category rate ${v.ev_cat_top10_precision} / ${v.ev_cat_ndcg25}, age-only ${v.ev_age_top10_precision} / ${v.ev_age_ndcg25}, previous model ${v.ev_base_top10_precision} / ${v.ev_base_ndcg25}; top-10 stability ${v.ev_top10_stability} (raw ${v.ev_raw_top10_stability}). ` +
     `Limitation, carried beside the ranking: the odds are a proxy score for tokenization, not an empirically validated forecast of future launches — the snapshot has no launch dates. ` +
     `Rank ranges are the 10th–90th percentile over 16 bootstrap refits of the curve.`;
   $('#foot-src').textContent = `Snapshot: ${esc(R.source)} · as of ${R.as_of} · floor ${money(R.floor_usd)} · ${c.protocols} protocols.`;
 }
 
-/* ---------- board ---------- */
 let sortKey = 'rank', sortDir = 1;
 function rows() {
   const q = $('#q').value.trim().toLowerCase();
@@ -99,7 +91,6 @@ function fillFilters() {
   $('#chain').innerHTML = '<option value="">All chains</option>' + chains.map((c) => `<option>${esc(c)}</option>`).join('');
 }
 
-/* ---------- detail ---------- */
 function renderDetail(slug) {
   const r = R.rows.find((x) => x.slug === slug);
   const box = $('#detail');
@@ -112,7 +103,7 @@ function renderDetail(slug) {
     <div class="kv">
       <div><b>${money(r.implied_value_usd)}</b><span>Implied value (expected value)</span></div>
       <div><b>${money(r.curve_value_usd)}</b><span>Curve value at this TVL</span></div>
-      <div><b>${r.launch_odds.toFixed(2)}</b><span>Launch odds (peer logit)</span></div>
+      <div><b>${r.launch_odds.toFixed(2)}</b><span>Launch odds (shipped)</span></div>
       <div><b>${r.rank_lo === r.rank_hi ? '#' + r.rank_lo : '#' + r.rank_lo + '–' + r.rank_hi}</b><span>Bootstrap rank range (10–90th pct)</span></div>
     </div>
     <h3>Why this rank</h3>
@@ -139,7 +130,6 @@ function renderDetail(slug) {
     <p class="note">*Breakeven farmers = implied value × 5% ÷ gas. If fewer farmers than this split a 5%-of-value airdrop, the gas pays for itself. The 5% share is an assumption, not a fact. Capital is returned on exit; gas and time are the true costs.</p>`;
 }
 
-/* ---------- live + ledger ---------- */
 function renderLive() {
   $('#livetab tbody').innerHTML = R.live.map((p, i) => `<tr>
     <td>${i + 1}</td><td class="name">${esc(p.name)}<small>${esc(p.slug)}</small></td>
@@ -163,7 +153,6 @@ function renderLedger() {
     <table><tbody>${top.map(([k, n]) => `<tr><td>${esc(k)}</td><td>${n} protocols</td></tr>`).join('')}</tbody></table>`;
 }
 
-/* ---------- routing ---------- */
 function show(view, slug) {
   $$('.view').forEach((v) => { v.hidden = true; });
   $$('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.view === (view === 'detail' ? 'board' : view)));
@@ -183,7 +172,6 @@ function route() {
   show('board');
 }
 
-/* ---------- wire up ---------- */
 evidence();
 fillFilters();
 $('#board-table tbody').addEventListener('click', (e) => {

@@ -46,7 +46,7 @@
         <tbody></tbody>
       </table>
     </div>
-    <p class="note">Implied value is the expected value: curve value &times; launch odds. Click a row for the model breakdown and farm plan. Rank range is the 10th–90th percentile rank over 16 bootstrap refits of the curve.</p>
+    <p class="note">Implied value = curve value &times; launch odds. Click a row for the breakdown and farm plan. Rank range: 10th–90th percentile over 16 bootstrap curve refits.</p>
   </section>
 
   <section id="view-detail" class="view" hidden>
@@ -74,8 +74,8 @@
     <div class="method">
       <h3>Value: a size curve fitted to launched peers</h3>
       <p>For the 118 protocols that already have a token and a market cap, log<sub>10</sub>(market cap) is regressed on log<sub>10</sub>(TVL) with a Huber robust fit, so a few giant outliers cannot drag the curve. A pre-token protocol's <b>curve value</b> is that curve read at its TVL, nudged by its 7-day TVL growth (clamped to &minus;40%…+60%, weight 0.2). The curve is fitted at run time from this snapshot; no coefficient is hardcoded.</p>
-      <h3>Launch odds: a regularised logit on all 624 non-CEX, non-versioned protocols</h3>
-      <p>Target: does the protocol record a token? Features: log TVL, log1p(age) with age-band dummies (under 1, 1–2, 2–3 years), 7-day growth, log1p(chain count) with dummies for the six largest chains, a flag for a missing listing date, and a dummy for each of the twelve largest categories. Standardised, L2 penalty, full-batch gradient descent. The odds are a similarity score — the share of similar protocols that already have a token — not a forecast of a launch date; the snapshot carries no launch dates, so no hazard can be estimated. <b>This is a proxy score for tokenization, not an empirically validated forecast of future launches.</b> Grouped and nested validation reduce leakage and overfitting, but they cannot turn this proxy label into evidence of future-launch performance, so read the ranking with that limitation beside it.</p>
+      <h3>Launch odds: a regularized logit on all 624 non-CEX, non-versioned protocols</h3>
+      <p>Target: does the protocol record a token? Features: log TVL, log age with age-band dummies (under 1, 1–2, 2–3 years), 7-day growth, log chain count with six chain dummies plus three chain-affinity indicators (EVM-only, Solana-only, three or more chains), an inflow flag (7-day growth above 20% with TVL above $10M) and a TVL-velocity term, and a dummy for each of the twelve largest categories. Standardized, L2 penalty, full-batch gradient descent. A missing listing date is imputed to a fixed baseline, 2021-06-01: the missing rows are mostly legacy protocols whose timestamps were never backfilled, and a missing-date flag would read that metadata artifact as a launch signal. The shipped odds apply two disclosed adjustments. First, a maturity decay — after the 24-month launch window closes, odds decay by exp(&minus;0.16 &times; (age in years &minus; 2)): surviving years without a token is evidence against launching soon, while the fitted logit would give old pre-token protocols the highest odds. Second, a domain override: protocols whose architecture precludes a native token — base settlement or asset-issuance chains with no native token by design — score at one tenth of their fitted odds. That rule names two protocols today, Lightning Network and Noble. The odds are a similarity score — the share of similar protocols that already have a token — not a forecast of a launch date; the snapshot carries no launch dates, so no hazard can be estimated. <b>This is a proxy score for tokenization, not an empirically validated forecast of future launches.</b> Grouped and nested validation reduce leakage and overfitting, but they cannot turn this proxy label into evidence of future-launch performance, so read the ranking with that limitation beside it.</p>
       <h3>Implied value = curve value &times; launch odds</h3>
       <p>The board is ranked by that expected value. A giant protocol that almost never launches a token should not outrank a smaller one that usually does. Every row shows the decomposition so the ranking can be checked, not just trusted.</p>
       <h3>Farm plans: costed, not slogans</h3>
@@ -83,13 +83,13 @@
       <h3>What the numbers say about the model itself</h3>
       <p id="method-numbers">Validation figures are computed at run time and shown in the evidence strip above.</p>
       <h3>Honest limits</h3>
-      <p>Token values are wildly dispersed: the curve's R&sup2; is about 0.14 and its residual spread is about 0.87 dex, so an individual launch can land far from the curve — that is why every row carries a bootstrap rank range instead of a single confident rank. The walk-forward test (fit on pre-2025 listings, test on 2025 listings) shows 2025 launches came in richer than the old curve, so the board's values are conservative for young protocols. The odds model separates token-having from pre-token protocols with held-out AUC shown in the evidence strip above, not certainty — and that AUC is measured against a proxy label ("already has a token"), not against future launches. Nothing here is investment advice.</p>
+      <p>Token values are wildly dispersed: the curve's R&sup2; is about 0.14 and its residual spread is about 0.87 dex, so an individual launch can land far from the curve — that is why every row carries a bootstrap rank range instead of a single confident rank. The walk-forward test (fit on pre-2025 listings, test on 2025 listings) shows 2025 launches came in richer than the old curve, so the board's values are conservative for young protocols. The odds model separates token-having from pre-token protocols with held-out AUC shown in the evidence strip above, not certainty — and that AUC is measured against a proxy label ("already has a token"), not against future launches. One residual case: Flux Finance is #24 at 0.67 odds and 3.7 years old; the decay trims it, but a strict reader could still question a multi-year pre-token protocol scoring that high. Nothing here is investment advice.</p>
     </div>
   </section>
 
   <footer class="foot">
     <span id="foot-src"></span>
-    <span>Model radar-3 · deterministic: same snapshot in, same board out · no network, no names special-cased.</span>
+    <span>Model radar-4 · deterministic · no network · two disclosed overrides.</span>
   </footer>
 </main>
 <script src="../data.js"></script>
